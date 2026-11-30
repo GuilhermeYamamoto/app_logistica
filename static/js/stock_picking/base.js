@@ -806,6 +806,10 @@
                 { label: "Fornecedor", field: "fornecedor" },
                 { label: "Pedido de Compra", field: "pedido_compra" },
             ]
+            : currentStage === "beneficiamento"
+            ? [
+                { label: "Fornecedor", field: "fornecedor" },
+            ]
             : [
                 { label: "Pedido de Venda", field: "pedido_venda" },
                 { label: "Cliente", field: "cliente" },

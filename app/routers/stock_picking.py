@@ -11,6 +11,7 @@ from app.config import settings, static_asset_version
 from app.core.auth import OdooClient, OdooCredentials
 from app.core.security import get_odoo_client, get_odoo_credentials
 from app.services.inventory_service import InventoryService
+from app.services.inventory_beneficiamento_service import InventoryBeneficiamentoService
 from app.services.followup_service import FollowupService
 from app.models.schemas import (
     BarcodeScan,
@@ -45,6 +46,27 @@ def get_stage(stage_key: str) -> Dict[str, Any]:
     if stage is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Etapa de inventário não disponível.")
     return stage
+
+
+# Etapas que não usam o InventoryService padrão (stock.picking).
+# O beneficiamento lê o modelo "beneficiamento" do Odoo.
+STAGE_SERVICES = {
+    "beneficiamento": InventoryBeneficiamentoService,
+}
+
+
+def list_stage_records(client: OdooClient, stage: Dict[str, Any]) -> Dict[str, Any]:
+    """Lista os registros da etapa usando o service correspondente a ela."""
+    service = STAGE_SERVICES.get(stage["key"], InventoryService)
+    records = service.list_stage_records(client, stage["picking_type_id"])
+    # A etapa de empacotamento também reúne os registros prontos para impressão.
+    if stage["key"] == "empacotamento":
+        ready_records = InventoryService.list_stage_records(
+            client,
+            InventoryService.READY_TO_PRINT_STAGE_ID,
+        )
+        records["records"].extend(ready_records["records"])
+    return records
 
 
 
@@ -92,13 +114,7 @@ async def stage_page(
     -> A página vem do services > inventory_service.py, em que o método get_inventory_stages() retorna as etapas disponíveis, sendo "template" a chave que define o template html.
     """
     stage = get_stage(stage_key)
-    records = InventoryService.list_stage_records(client, stage["picking_type_id"])
-    if stage_key == "empacotamento":
-        ready_records = InventoryService.list_stage_records(
-            client,
-            InventoryService.READY_TO_PRINT_STAGE_ID,
-        )
-        records["records"].extend(ready_records["records"])
+    records = list_stage_records(client, stage)
     return templates.TemplateResponse(request=request, name=stage["template"], context={"stage": stage, "records": records})
 
 # FILTROS DA BUSCA DO INVENTÁRIO
@@ -139,27 +155,17 @@ def buscar_registros_inventario(
             detail="Campo de busca inválido.",
         )
 
-    # Obtém os registros da etapa selecionada.
-    resultado = InventoryService.list_stage_records(
-        client,
-        stage["picking_type_id"],
-    )
-
-    # A etapa de empacotamento também reúne os registros
-    # que estão prontos para impressão.
-    if stage_key == "empacotamento":
-        registros_prontos = InventoryService.list_stage_records(
-            client,
-            InventoryService.READY_TO_PRINT_STAGE_ID,
-        )
-
-        resultado["records"].extend(
-            registros_prontos["records"]
-        )
+    # Obtém os registros da etapa selecionada (inclui os prontos
+    # para impressão no empacotamento).
+    resultado = list_stage_records(client, stage)
 
     def corresponde(registro):
         if campo == "nota_fiscal":
             valor = registro.get("nf_number")
+
+        elif campo == "fornecedor" and registro.get("supplier"):
+            # Beneficiamento: fornecedor da subcontratação.
+            valor = registro.get("supplier")
 
         elif campo == "fornecedor":
             # Exemplo: "PO2392 - BELENUS" -> "BELENUS"
@@ -716,13 +722,7 @@ async def refresh_pickings(stage_key: str,client: OdooClient = Depends(get_odoo_
     Utilizado pelo Pull to Refresh do frontend.
     """
     stage = get_stage(stage_key)
-    records = InventoryService.list_stage_records(client,stage["picking_type_id"],)
-    if stage_key == "empacotamento":
-        ready_records = InventoryService.list_stage_records(
-            client,
-            InventoryService.READY_TO_PRINT_STAGE_ID,
-        )
-        records["records"].extend(ready_records["records"])
+    records = list_stage_records(client, stage)
     return JSONResponse(
         content=records,
         headers={

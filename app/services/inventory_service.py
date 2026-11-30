@@ -105,6 +105,12 @@ class InventoryService:
                 "template": "stock_picking/faturamento.html"
             },
             {
+                "key": "beneficiamento",
+                "name": "Beneficiamento",
+                "picking_type_id": 274, # O beneficiamento lê o modelo "beneficiamento" (ver InventoryBeneficiamentoService), não stock.picking
+                "template": "stock_picking/beneficiamento.html"
+            },
+            {
                 "key": "entrega-retira",
                 "name": "Entrega Retira",
                 "picking_type_id": 140,

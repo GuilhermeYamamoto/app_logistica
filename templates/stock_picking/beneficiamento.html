@@ -1,0 +1,69 @@
+{% extends "stock_picking/base.html" %}
+
+{% block title %}Beneficiamento{% endblock %}
+
+{% block inventory_head %}
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', path='css/stock_picking/beneficiamento.css') }}?v={{ static_asset_version('css/stock_picking/beneficiamento.css') }}">
+{% endblock %}
+
+{% block inventory_body %}
+    {% set kanban_stages = records.stages or [] %}
+
+    <!-- DASHBOARD: uma caixa por coluna do kanban (stage_id do modelo beneficiamento) -->
+    <section class="dashboard beneficiamento-dashboard" aria-label="Etapas do beneficiamento">
+        {% for kanban_stage in kanban_stages %}
+            <button
+                class="dashboard-card {{ kanban_stage.tone }}{% if loop.first %} active{% endif %}"
+                type="button"
+                data-kanban-stage="{{ kanban_stage.id }}"
+                aria-controls="kanbanColumn{{ kanban_stage.id }}"
+            >
+                <span class="dashboard-label">{{ kanban_stage.name | upper }}</span>
+                <strong data-kanban-count="{{ kanban_stage.id }}">0</strong>
+            </button>
+        {% endfor %}
+    </section>
+
+    <!-- KANBAN -->
+    <main class="main-content">
+        <div class="content-header">
+            <div>
+                <h2>KANBAN DO BENEFICIAMENTO</h2>
+                <span id="kanbanResultCount">0 registros</span>
+            </div>
+        </div>
+
+        <section id="kanbanBoard" class="kanban-board" aria-live="polite">
+            {% for kanban_stage in kanban_stages %}
+                <section
+                    id="kanbanColumn{{ kanban_stage.id }}"
+                    class="kanban-column kanban-column--{{ kanban_stage.tone }}{% if loop.first %} is-active{% endif %}"
+                    data-kanban-column="{{ kanban_stage.id }}"
+                    aria-label="{{ kanban_stage.name }}"
+                >
+                    <header class="kanban-column-header">
+                        <h3>{{ kanban_stage.name | upper }}</h3>
+                        <span class="kanban-column-count" data-kanban-column-count="{{ kanban_stage.id }}">0</span>
+                    </header>
+
+                    <div class="kanban-column-list" data-kanban-list="{{ kanban_stage.id }}"></div>
+
+                    <div class="kanban-column-empty hidden" data-kanban-empty="{{ kanban_stage.id }}">
+                        <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16 9.5"/></svg>
+                        <span>Nenhum registro nesta etapa.</span>
+                    </div>
+                </section>
+            {% endfor %}
+        </section>
+    </main>
+{% endblock %}
+
+{% block inventory_scripts %}
+    <script src="{{ url_for('static', path='js/stock_picking/beneficiamento.js') }}?v={{ static_asset_version('js/stock_picking/beneficiamento.js') }}"></script>
+{% endblock %}
+
+{% block inventory_base_script %}
+    {{ super() }}
+{% endblock %}
