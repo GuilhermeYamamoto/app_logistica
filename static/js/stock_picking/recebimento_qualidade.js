@@ -221,7 +221,7 @@
             className: "secondary-action print-action",
             label: "IMPRIMIR ETIQUETA",
             icon: AppIcons.svg("print"),
-            onClick: () => printLabel(picking, printButton),
+            onClick: () => openPrintLabelModal(picking, printButton),
         });
 
         printButton.dataset.stopPrintShake = shouldAnimatePrintButton ? "false" : "true";
@@ -352,6 +352,7 @@
         setupSearch();
         setupPhotoControls();
         setupBarcodeScanner();
+        setupPrintLabelModal();
     }
 
     function setupSearch() {
@@ -1232,7 +1233,83 @@
         return "Não foi possível iniciar a câmera. Tente novamente.";
     }
 
-    async function printLabel(picking, button = null) {
+    // ####################################
+    // # MODAL DE QUANTIDADE DE ETIQUETAS
+    // ####################################
+
+    const MAX_LABEL_COPIES = 50;
+    let printLabelPicking = null;
+    let printLabelButton = null;
+
+    function setupPrintLabelModal() {
+        document.getElementById("printLabelForm")?.addEventListener("submit", submitPrintLabel);
+
+        document.addEventListener("app:modal-close", (event) => {
+            if (event.detail?.id === "printLabelModal") {
+                printLabelPicking = null;
+                printLabelButton = null;
+            }
+        });
+    }
+
+    function openPrintLabelModal(picking, button = null) {
+        if (inventory.isActionInProgress()) {
+            return;
+        }
+
+        printLabelPicking = picking;
+        printLabelButton = button;
+
+        const quantityInput = document.getElementById("printLabelQuantity");
+        const pickingInfo = document.getElementById("printLabelPickingInfo");
+
+        if (quantityInput) {
+            quantityInput.value = "1";
+        }
+
+        if (pickingInfo) {
+            pickingInfo.textContent = `${picking?.pv || picking?.reference || "-"} • ${picking?.product || ""}`;
+        }
+
+        window.AppUI.openModal("printLabelModal");
+        quantityInput?.focus();
+        quantityInput?.select();
+    }
+
+    async function submitPrintLabel(event) {
+        event.preventDefault();
+
+        const picking = printLabelPicking;
+        const button = printLabelButton;
+        if (!picking || inventory.isActionInProgress()) {
+            return;
+        }
+
+        const rawValue = document.getElementById("printLabelQuantity")?.value;
+        const copies = Number(rawValue);
+
+        if (!Number.isInteger(copies) || copies < 1) {
+            inventory.showToast("Informe uma quantidade de etiquetas válida (mínimo 1).", "!");
+            return;
+        }
+
+        if (copies > MAX_LABEL_COPIES) {
+            inventory.showToast(`A quantidade máxima é de ${MAX_LABEL_COPIES} etiquetas por impressão.`, "!");
+            return;
+        }
+
+        window.AppUI.closeModal("printLabelModal");
+        await printLabel(picking, button, copies);
+    }
+
+    function createPrintSessionId() {
+        if (window.crypto?.randomUUID) {
+            return window.crypto.randomUUID();
+        }
+        return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    }
+
+    async function printLabel(picking, button = null, copies = 1) {
         if (inventory.isActionInProgress()) {
             return;
         }
@@ -1253,14 +1330,29 @@
                     throw new Error("Resposta inválida do servidor para impressão.");
                 }
 
-                const iotResponse = await fetch(data.iot_url, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(data.payload),
-                });
-                if (!iotResponse.ok) {
-                    const body = await iotResponse.json().catch(() => iotResponse.statusText);
-                    throw new Error(`Erro IoT: ${iotResponse.status} - ${JSON.stringify(body)}`);
+                // O documento é gerado uma única vez no Odoo e enviado ao IoT
+                // uma vez por cópia, em sequência, para manter a ordem na impressora.
+                for (let copy = 1; copy <= copies; copy += 1) {
+                    const payload = {
+                        ...data.payload,
+                        params: {
+                            ...data.payload.params,
+                            session_id: copy === 1
+                                ? data.payload.params?.session_id
+                                : createPrintSessionId(),
+                        },
+                    };
+
+                    const iotResponse = await fetch(data.iot_url, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(payload),
+                    });
+                    if (!iotResponse.ok) {
+                        const body = await iotResponse.json().catch(() => iotResponse.statusText);
+                        const sentInfo = copy > 1 ? ` (${copy - 1} de ${copies} enviada(s))` : "";
+                        throw new Error(`Erro IoT: ${iotResponse.status} - ${JSON.stringify(body)}${sentInfo}`);
+                    }
                 }
                 inventory.markLabelPrinted(picking.id);
                 if (button) {
@@ -1269,7 +1361,11 @@
 
                 inventory.render();
 
-                inventory.showToast(`ETIQUETA DO ${picking.pv} ENVIADA PARA IMPRESSÃO`);
+                inventory.showToast(
+                    copies === 1
+                        ? `ETIQUETA DO ${picking.pv} ENVIADA PARA IMPRESSÃO`
+                        : `${copies} ETIQUETAS DO ${picking.pv} ENVIADAS PARA IMPRESSÃO`,
+                );
             });
         } catch (error) {
             console.error("Erro ao imprimir etiqueta:", error);

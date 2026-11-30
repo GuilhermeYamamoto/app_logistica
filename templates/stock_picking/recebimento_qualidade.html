@@ -51,6 +51,45 @@
         </div>
     </div>
 
+    <div id="printLabelModal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+        <div class="modal quality-modal print-label-modal">
+            <div class="modal-header">
+                <div>
+                    <span class="modal-kicker">IMPRESSÃO DE ETIQUETA</span>
+                    <h2>IMPRIMIR ETIQUETA</h2>
+                    <p id="printLabelPickingInfo">PV</p>
+                </div>
+                <button type="button" class="close-modal" data-close="printLabelModal" aria-label="Fechar modal">×</button>
+            </div>
+            <form id="printLabelForm">
+                <div class="form-section">
+                    <div class="form-group">
+                        <label for="printLabelQuantity">Selecione quantas etiquetas você deseja imprimir</label>
+                        <input
+                            id="printLabelQuantity"
+                            type="number"
+                            min="1"
+                            max="50"
+                            step="1"
+                            inputmode="numeric"
+                            value="1"
+                            placeholder="Digite a quantidade de etiquetas"
+                            required
+                        >
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="secondary-button" data-close="printLabelModal">
+                        CANCELAR
+                    </button>
+                    <button id="confirmPrintLabelButton" type="submit" class="primary-button">
+                        IMPRIMIR
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <input id="photoCameraInput" class="photo-file-input" type="file" accept="image/*" capture="environment">
 
     <div id="barcodeScannerModal" class="modal-overlay hidden" role="dialog" aria-modal="true">

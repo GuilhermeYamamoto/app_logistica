@@ -701,3 +701,24 @@
         gap: 4px;
     }
 }
+
+/* =========================================================
+    MODAL DE QUANTIDADE DE ETIQUETAS
+========================================================= */
+
+.print-label-modal {
+    width: min(620px, 100%);
+}
+
+#printLabelForm {
+    padding: 0 26px;
+}
+
+#printLabelForm .form-section,
+#printLabelForm .form-group {
+    margin-bottom: 0;
+}
+
+#printLabelForm .form-group label {
+    color: var(--text);
+}
