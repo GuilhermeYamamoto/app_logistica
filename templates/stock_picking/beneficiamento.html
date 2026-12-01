@@ -11,6 +11,7 @@
 {% block inventory_body %}
     {% set kanban_stages = records.stages or [] %}
 
+    <div id="beneficiamentoKanbanView">
     <!-- DASHBOARD: uma caixa por coluna do kanban (stage_id do modelo beneficiamento) -->
     <section class="dashboard beneficiamento-dashboard" aria-label="Etapas do beneficiamento">
         {% for kanban_stage in kanban_stages %}
@@ -58,6 +59,195 @@
             {% endfor %}
         </section>
     </main>
+    </div>
+
+    <!-- PICKING: aberto ao clicar em um card do kanban (preenchido pelo beneficiamento.js) -->
+    <main id="beneficiamentoDetailView" class="main-content beneficiamento-detail hidden" aria-live="polite">
+        <div class="content-header">
+            <div>
+                <button id="beneficiamentoDetailBack" class="beneficiamento-back" type="button">
+                    <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6L8.5 12l6 6"/></svg>
+                    VOLTAR AO KANBAN
+                </button>
+            </div>
+        </div>
+
+        <article id="beneficiamentoDetailCard" class="picking-card beneficiamento-card beneficiamento-detail-card">
+            <header class="beneficiamento-detail-header">
+                <div class="beneficiamento-detail-title">
+                    <span class="beneficiamento-detail-kicker">PICKING</span>
+                    <h2 data-detail="reference">-</h2>
+                    <div class="beneficiamento-card-statuses" data-detail="statuses"></div>
+                </div>
+                <div class="beneficiamento-detail-date">
+                    <small>DATA ENTREGA SO</small>
+                    <strong data-detail="deliveryDate">-</strong>
+                </div>
+            </header>
+
+            <!-- Estágios do kanban (beneficiamento.stage), destacando o atual -->
+            <ol class="beneficiamento-stage-track" data-detail="stageTrack" aria-label="Estágio do beneficiamento">
+                {% for kanban_stage in kanban_stages %}
+                    <li class="beneficiamento-stage-step beneficiamento-stage-step--{{ kanban_stage.tone }}" data-stage-step="{{ kanban_stage.id }}">
+                        <span class="beneficiamento-stage-dot">{{ loop.index }}</span>
+                        <span class="beneficiamento-stage-name">{{ kanban_stage.name | upper }}</span>
+                    </li>
+                {% endfor %}
+            </ol>
+
+            <!-- Produtos e tratamento (corpo do card no kanban do Odoo) -->
+            <section class="beneficiamento-detail-products" aria-label="Produtos do beneficiamento">
+                <div class="beneficiamento-detail-tile beneficiamento-detail-tile--product">
+                    <span>Produto de Envio</span>
+                    <strong data-detail="productSend">-</strong>
+                </div>
+                <div class="beneficiamento-detail-tile beneficiamento-detail-tile--product">
+                    <span>Produto de Retorno</span>
+                    <strong data-detail="productReturn">-</strong>
+                </div>
+                <div class="beneficiamento-detail-tile beneficiamento-detail-tile--product">
+                    <span>Tratamento Superficial</span>
+                    <strong data-detail="treatment">-</strong>
+                </div>
+            </section>
+
+            <section class="beneficiamento-detail-grid" aria-label="Informações do picking">
+                <div class="beneficiamento-detail-tile">
+                    <span>Picking de Origem</span>
+                    <strong data-detail="pickingName">-</strong>
+                </div>
+                <div class="beneficiamento-detail-tile">
+                    <span>Fornecedor</span>
+                    <strong data-detail="supplier">-</strong>
+                </div>
+                <div class="beneficiamento-detail-tile">
+                    <span>Quantidade da Demanda</span>
+                    <strong data-detail="expectedQuantity">-</strong>
+                </div>
+                <div class="beneficiamento-detail-tile">
+                    <span>Quantidade Concluída</span>
+                    <strong data-detail="receivedQuantity">-</strong>
+                </div>
+                <div class="beneficiamento-detail-tile" data-detail-tile="weight">
+                    <span>Peso</span>
+                    <strong data-detail="weight">-</strong>
+                </div>
+                <div class="beneficiamento-detail-tile" data-detail-tile="volumes">
+                    <span>Volumes</span>
+                    <strong data-detail="volumes">-</strong>
+                </div>
+                <div class="beneficiamento-detail-tile">
+                    <span>Lote</span>
+                    <strong data-detail="lot">-</strong>
+                </div>
+                <div class="beneficiamento-detail-tile" data-detail-tile="batch">
+                    <span>Batch</span>
+                    <strong data-detail="batch">-</strong>
+                </div>
+            </section>
+
+            <section class="beneficiamento-detail-actions" data-detail="actions" aria-label="Ações do picking"></section>
+        </article>
+    </main>
+{% endblock %}
+
+{% block inventory_modals %}
+    <!-- ADICIONAR PESO -->
+    <div id="weightModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="weightModalTitle">
+        <div class="modal beneficiamento-form-modal">
+            <div class="modal-header">
+                <div>
+                    <span class="modal-kicker">PESAGEM</span>
+                    <h2 id="weightModalTitle">ADICIONAR PESO</h2>
+                    <p id="weightModalInfo">-</p>
+                </div>
+                <button class="close-modal" type="button" data-close="weightModal" aria-label="Fechar">×</button>
+            </div>
+
+            <form id="weightForm" class="beneficiamento-modal-form" novalidate>
+                <div class="form-group">
+                    <label for="weightInput">Peso (kg)</label>
+                    <input id="weightInput" type="number" inputmode="decimal" min="0" step="0.001" placeholder="Ex.: 52,5" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="doneQuantityInput">Quantidade Concluída <span id="doneQuantityUnit" class="mix-counter"></span></label>
+                    <input id="doneQuantityInput" type="number" inputmode="decimal" min="0" step="any">
+                    <span id="doneQuantityHint" class="beneficiamento-field-hint">-</span>
+                </div>
+
+                <p id="weightSupplierHint" class="beneficiamento-modal-note hidden"></p>
+
+                <div class="modal-footer">
+                    <button type="button" class="secondary-button" data-close="weightModal">CANCELAR</button>
+                    <button type="submit" class="primary-button">SALVAR PESO</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ADICIONAR VOLUME -->
+    <div id="volumesModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="volumesModalTitle">
+        <div class="modal beneficiamento-form-modal">
+            <div class="modal-header">
+                <div>
+                    <span class="modal-kicker">VOLUMES</span>
+                    <h2 id="volumesModalTitle">ADICIONAR VOLUME</h2>
+                    <p id="volumesModalInfo">-</p>
+                </div>
+                <button class="close-modal" type="button" data-close="volumesModal" aria-label="Fechar">×</button>
+            </div>
+
+            <form id="volumesForm" class="beneficiamento-modal-form" novalidate>
+                <div class="form-group">
+                    <label for="volumesInput">Quantidade de Volumes</label>
+                    <div class="beneficiamento-stepper">
+                        <button type="button" class="beneficiamento-stepper-button" data-volumes-step="-1" aria-label="Diminuir volumes">−</button>
+                        <input id="volumesInput" type="number" inputmode="numeric" min="1" step="1" required>
+                        <button type="button" class="beneficiamento-stepper-button" data-volumes-step="1" aria-label="Aumentar volumes">+</button>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="secondary-button" data-close="volumesModal">CANCELAR</button>
+                    <button type="submit" class="primary-button">SALVAR VOLUMES</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MISTURAR MATERIAL (batch.wizard) -->
+    <div id="mixMaterialModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="mixMaterialTitle">
+        <div class="modal mix-material-modal">
+            <div class="modal-header">
+                <div>
+                    <span class="modal-kicker">MISTURAR MATERIAL</span>
+                    <h2 id="mixMaterialTitle">CRIAR LOTE MISTURADO</h2>
+                    <p id="mixMaterialInfo">Escolha o fornecedor e os itens que serão misturados.</p>
+                </div>
+                <button class="close-modal" type="button" data-close="mixMaterialModal" aria-label="Fechar">×</button>
+            </div>
+
+            <form id="mixMaterialForm" class="mix-material-form">
+                <div class="form-group">
+                    <label>Fornecedor</label>
+                    <div id="mixSupplierList" class="mix-option-list" role="radiogroup" aria-label="Fornecedor"></div>
+                    <p id="mixSupplierEmpty" class="mix-empty hidden">Nenhum fornecedor com itens na Montagem de Carga.</p>
+                </div>
+
+                <div class="form-group">
+                    <label>Itens a misturar <span id="mixItemsCounter" class="mix-counter">(0 selecionados)</span></label>
+                    <div id="mixItemList" class="mix-option-list" aria-label="Itens a misturar"></div>
+                    <p id="mixItemsEmpty" class="mix-empty">Selecione um fornecedor para ver os itens.</p>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="secondary-button" data-close="mixMaterialModal">CANCELAR</button>
+                    <button id="mixMaterialSubmit" type="submit" class="primary-button" disabled>CONCLUÍDO</button>
+                </div>
+            </form>
+        </div>
+    </div>
 {% endblock %}
 
 {% block inventory_scripts %}

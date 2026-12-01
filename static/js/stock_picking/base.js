@@ -155,6 +155,7 @@
 
         resultText: (count) => `${count} ${count === 1 ? "registro" : "registros"}`,
         validateEndpoint: (record) => `/api/inventario/pickings/${record.id}/validar`,
+        qualityAlertEndpoint: () => "/api/quality-alert",
         validationSuccessMessage: () => "REGISTRO VALIDADO COM SUCESSO",
         validationText: (record) => `Deseja realmente validar o registro ${record.pv || record.reference}?`,
         canEditQuantity: false,
@@ -1238,7 +1239,7 @@
         try {
             await runAction(async () => {
                 const response = await fetch(
-                    "/api/quality-alert",
+                    options.qualityAlertEndpoint(record),
                     {
                         method: "POST",
                         headers: {

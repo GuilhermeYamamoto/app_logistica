@@ -683,6 +683,117 @@ def post_picking_beneficiamento(picking_id: int, client: OdooClient = Depends(ge
 
 
 ####################################
+#  ETAPA BENEFICIAMENTO (modelo beneficiamento)
+####################################
+
+def parse_positive_ids(values: Any, detail: str) -> list[int]:
+    """Converte a lista recebida em IDs inteiros positivos, sem repetição."""
+    if not isinstance(values, list) or not values:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=detail)
+    try:
+        ids = [int(value) for value in values]
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=detail)
+    if any(value <= 0 for value in ids):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=detail)
+    return list(dict.fromkeys(ids))
+
+
+@router.post("/api/inventario/beneficiamentos/{beneficiamento_id}/criar-lote")
+def create_beneficiamento_batch(beneficiamento_id: int, client: OdooClient = Depends(get_odoo_client)):
+    """
+    Botão "Criar Lote": executa beneficiamento.action_create_batch no registro.
+    """
+    return InventoryBeneficiamentoService.create_batch(client, beneficiamento_id)
+
+
+@router.get("/api/inventario/beneficiamentos/{beneficiamento_id}/misturar-material")
+def list_beneficiamento_mix_options(beneficiamento_id: int, client: OdooClient = Depends(get_odoo_client)):
+    """
+    Fornecedores e itens disponíveis no modal "Misturar Material".
+    """
+    return InventoryBeneficiamentoService.list_mix_options(client, beneficiamento_id)
+
+
+@router.post("/api/inventario/beneficiamentos/misturar-material")
+def mix_beneficiamento_material(data: Dict[str, Any] = Body(...), client: OdooClient = Depends(get_odoo_client)):
+    """
+    Botão "Concluído" do modal "Misturar Material": cria o batch.wizard com o
+    fornecedor e os itens escolhidos e executa action_create_batch.
+    """
+    try:
+        supplier_id = int(data.get("fornecedor_id"))
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Selecione o fornecedor.")
+    if supplier_id <= 0:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Selecione o fornecedor.")
+
+    beneficiamento_ids = parse_positive_ids(
+        data.get("beneficiamento_ids"),
+        "Selecione ao menos um item para misturar.",
+    )
+
+    return InventoryBeneficiamentoService.mix_material(client, supplier_id, beneficiamento_ids)
+
+
+def parse_number(value: Any, detail: str, *, minimum: float = 0, allow_minimum: bool = False) -> float:
+    """Converte o número recebido, exigindo valor acima (ou a partir) do mínimo."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=detail)
+    if number != number or number < minimum or (number == minimum and not allow_minimum):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=detail)
+    return number
+
+
+@router.post("/api/inventario/beneficiamentos/{beneficiamento_id}/peso")
+def add_beneficiamento_weight(beneficiamento_id: int, data: Dict[str, Any] = Body(...), client: OdooClient = Depends(get_odoo_client)):
+    """
+    Botão "Adicionar Peso": grava o peso e a quantidade concluída.
+    O Odoo move o registro para a Montagem de Carga.
+    """
+    weight = parse_number(data.get("peso"), "Informe um peso maior que zero.")
+
+    done_quantity = data.get("qtd_concluida")
+    if done_quantity not in (None, ""):
+        done_quantity = parse_number(done_quantity, "Informe uma quantidade concluída válida.", allow_minimum=True)
+    else:
+        done_quantity = None
+
+    return InventoryBeneficiamentoService.add_weight(client, beneficiamento_id, weight, done_quantity)
+
+
+@router.post("/api/inventario/beneficiamentos/{beneficiamento_id}/volumes")
+def add_beneficiamento_volumes(beneficiamento_id: int, data: Dict[str, Any] = Body(...), client: OdooClient = Depends(get_odoo_client)):
+    """
+    Botão "Adicionar Volume": grava a quantidade de volumes.
+    """
+    volumes = parse_number(data.get("volumes"), "Informe uma quantidade de volumes maior que zero.")
+    if not volumes.is_integer():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="A quantidade de volumes deve ser um número inteiro.")
+
+    return InventoryBeneficiamentoService.add_volumes(client, beneficiamento_id, int(volumes))
+
+
+@router.post("/api/inventario/beneficiamentos/{beneficiamento_id}/alerta-qualidade")
+def create_beneficiamento_quality_alert(beneficiamento_id: int, quality_alert_data: QualityAlert = Body(...), client: OdooClient = Depends(get_odoo_client)):
+    """
+    Botão "Alerta de Qualidade": cria o quality.alert com os valores padrão
+    de beneficiamento.action_quality_alert e os dados do modal.
+    """
+    return InventoryBeneficiamentoService.create_quality_alert(client, beneficiamento_id, quality_alert_data)
+
+
+@router.post("/api/inventario/beneficiamentos/{beneficiamento_id}/imprimir-etiqueta")
+def print_beneficiamento_label(beneficiamento_id: int, client: OdooClient = Depends(get_odoo_client)):
+    """
+    Botão "Imprimir Etiqueta": gera a etiqueta do batch para o IoT.
+    """
+    return InventoryBeneficiamentoService.print_label(client, beneficiamento_id)
+
+
+####################################
 #  FOLLOW-UP DO PEDIDO DE VENDA
 ####################################
 
