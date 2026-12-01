@@ -710,7 +710,8 @@ html[data-theme="dark"] .mix-material-modal {
 }
 
 /* Sobrescreve o ".form-group input" (campos de texto) para radio/checkbox. */
-.mix-material-form .mix-option input {
+.mix-material-form .mix-option input,
+.beneficiamento-modal-form .mix-option input {
     width: 20px;
     height: 20px;
     flex-shrink: 0;
@@ -836,5 +837,103 @@ html[data-theme="dark"] .mix-material-modal {
 
     .beneficiamento-detail-actions .main-action {
         font-size: 14px;
+    }
+}
+
+/* Opção indisponível no modal (ex.: PDF antes de gerar o relatório). */
+.mix-option:has(input:disabled) {
+    cursor: not-allowed;
+    opacity: .55;
+}
+
+
+/* =========================================================
+   CORREÇÃO DE PESO
+========================================================= */
+
+/* Botão "Solicitar Correção de Peso" (laranja, como na separação). */
+.beneficiamento-detail-actions .correction-action:not(:disabled) {
+    background: var(--grad-orange);
+    color: #ffffff;
+}
+
+/* Faixa diagonal no card do kanban (mesmo estilo da tarja de estoque
+   do recebimento qualidade, ajustada à largura do card do kanban). */
+.correction-diagonal-clip {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+}
+
+.correction-diagonal-banner {
+    position: absolute;
+    top: 44px;
+    right: -76px;
+
+    width: 270px;
+    min-height: 28px;
+    box-sizing: border-box;
+    padding: 6px 12px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+
+    transform: rotate(45deg);
+    transform-origin: center;
+
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .08em;
+    line-height: 1.2;
+    text-transform: uppercase;
+    white-space: nowrap;
+
+    background:
+        linear-gradient(100deg, rgba(255, 255, 255, 0) 35%, rgba(255, 255, 255, .32) 50%, rgba(255, 255, 255, 0) 65%),
+        var(--brand-gradient);
+    background-size: 240% 100%, 100% 100%;
+    background-repeat: no-repeat;
+    animation: tarja-sheen 3.6s linear infinite;
+
+    box-shadow:
+        0 8px 18px rgba(219, 39, 119, .32),
+        inset 0 1px 0 rgba(255, 255, 255, .45);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .18);
+    user-select: none;
+}
+
+.correction-diagonal-banner .ui-icon {
+    width: 15px;
+    height: 15px;
+}
+
+/* A faixa ocupa o canto superior direito: a data de entrega desce para
+   baixo do nome, alinhada à esquerda. */
+.beneficiamento-card.has-correction-banner .beneficiamento-card-header {
+    flex-direction: column;
+    gap: 4px;
+    padding-right: 70px;
+}
+
+.beneficiamento-card.has-correction-banner .beneficiamento-card-date {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 6px;
+}
+
+.correction-diagonal-banner .ui-icon {
+    width: 13px;
+    height: 13px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .correction-diagonal-banner {
+        animation: none;
     }
 }

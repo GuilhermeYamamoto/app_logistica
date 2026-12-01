@@ -10,9 +10,9 @@ manter o mesmo contrato usado pelo router (``list_stage_records`` devolve
 ``{"picking_type_id", "records"}``), acrescentando as colunas do kanban.
 """
 
-import json
+import base64
+import logging
 import re
-import uuid
 import xmlrpc.client
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -20,6 +20,8 @@ from fastapi import HTTPException, status
 
 from app.core.auth import OdooClient
 from app.services.inventory_service import InventoryService
+
+logger = logging.getLogger(__name__)
 
 
 class InventoryBeneficiamentoService(InventoryService):
@@ -46,6 +48,9 @@ class InventoryBeneficiamentoService(InventoryService):
         {"id": 2, "key": "montagem-carga", "name": "Montagem de Carga", "tone": "progress"},
         {"id": 3, "key": "liberado-faturar", "name": "Liberado Para Faturar", "tone": "completed"},
     ]
+
+    # Marcador do stock.picking "correção de peso solicitada" (o mesmo da separação).
+    WEIGHT_CORRECTION_TAG_ID = 34
 
     # Campos do modelo beneficiamento lidos para montar o card.
     FIELDS: List[str] = [
@@ -115,6 +120,22 @@ class InventoryBeneficiamentoService(InventoryService):
                 fields=InventoryBeneficiamentoService.FIELDS,
                 order="data_entrega_so asc, id asc",
             )
+
+            # A correção de peso é marcada no picking de origem (marcador 34),
+            # igual à separação.
+            picking_ids = list({
+                beneficiamento["picking_origem_id"][0]
+                for beneficiamento in beneficiamentos
+                if beneficiamento.get("picking_origem_id")
+            })
+            correction_picking_ids = set()
+            if picking_ids:
+                pickings = client.execute("stock.picking", "read", picking_ids, fields=["tag_ids"])
+                correction_picking_ids = {
+                    picking["id"]
+                    for picking in pickings
+                    if InventoryBeneficiamentoService.WEIGHT_CORRECTION_TAG_ID in (picking.get("tag_ids") or [])
+                }
         except (KeyError, OSError, xmlrpc.client.Error) as error:
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,
@@ -168,6 +189,7 @@ class InventoryBeneficiamentoService(InventoryService):
                 "report_id": report_id,
                 "report_name": report_name,
                 "divergencia_peso_picking": bool(beneficiamento.get("divergencia_peso_picking")),
+                "correctionRequested": picking_id in correction_picking_ids,
                 # O kanban não tem conclusão: o registro só muda de coluna.
                 "validated": False,
             })
@@ -182,17 +204,36 @@ class InventoryBeneficiamentoService(InventoryService):
     #  ERROS DO ODOO
     ####################################
     #
-    #  UserError/ValidationError do Odoo (ex.: "Necessário informar o peso
-    #  do item") viram 400 com a mensagem original, para o usuário ver o
-    #  motivo. Qualquer outra falha vira 502 com a mensagem padrão.
+    #  No /xmlrpc/2 o Odoo devolve UserError/ValidationError como
+    #  Fault(faultCode=2, faultString=<mensagem>) e AccessError como
+    #  faultCode=4. Essas mensagens (ex.: "Necessário informar o peso do
+    #  item") vão para o usuário. Qualquer outra falha chega com o
+    #  traceback: ele é registrado no log e o usuário recebe a mensagem
+    #  padrão com a última linha do erro, para facilitar o diagnóstico.
     #
     ####################################
+    RPC_FAULT_CODE_WARNING = 2       # UserError / ValidationError
+    RPC_FAULT_CODE_ACCESS_ERROR = 4  # AccessError
+
     @staticmethod
     def _odoo_error(error: xmlrpc.client.Fault, default_message: str) -> HTTPException:
-        match = re.search(r"(?:UserError|ValidationError): (.+)", str(error.faultString or ""))
+        fault_string = str(error.faultString or "").strip()
+
+        if error.faultCode == InventoryBeneficiamentoService.RPC_FAULT_CODE_WARNING and fault_string:
+            return HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=fault_string)
+
+        if error.faultCode == InventoryBeneficiamentoService.RPC_FAULT_CODE_ACCESS_ERROR and fault_string:
+            return HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=fault_string)
+
+        # Formato antigo/alternativo, com o tipo do erro no texto.
+        match = re.search(r"(?:UserError|ValidationError): (.+)", fault_string)
         if match:
             return HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=match.group(1).strip())
-        return HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=default_message)
+
+        logger.error("%s Erro do Odoo:\n%s", default_message, fault_string)
+        last_line = next((line.strip() for line in reversed(fault_string.splitlines()) if line.strip()), "")
+        detail = f"{default_message} ({last_line[:200]})" if last_line else default_message
+        return HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=detail)
 
     @staticmethod
     def _execute_action(client: OdooClient, model: str, method: str, ids: List[int], default_message: str) -> None:
@@ -258,13 +299,18 @@ class InventoryBeneficiamentoService(InventoryService):
         }
 
     ####################################
-    #  MISTURAR MATERIAL — OPÇÕES DO MODAL
+    #  MODAIS FORNECEDOR + ITENS — OPÇÕES
     ####################################
     #
-    #  Reproduz o wizard "Misturar Material" (batch.wizard): os fornecedores
-    #  são os que têm beneficiamentos na Montagem de Carga (stage_id 2) e os
-    #  itens são os beneficiamentos desse estágio ainda sem relatório
-    #  (report_id vazio), filtrados no frontend pelo fornecedor escolhido.
+    #  Os wizards "Misturar Material" (batch.wizard) e "Gerar Relatório"
+    #  (beneficiamento.wizard) herdam o mesmo BaseBeneficiamentoWizard: os
+    #  fornecedores são os que têm beneficiamentos na Montagem de Carga
+    #  (stage_id 2) e os itens são os beneficiamentos desse estágio ainda
+    #  sem relatório (report_id vazio), filtrados pelo fornecedor escolhido.
+    #
+    #  No relatório só entram itens com lote (batch_id): sem ele o wizard
+    #  do Odoo recusa com "Antes de gerar o relatório, é necessário criar
+    #  um lote".
     #
     #  O beneficiamento aberto também entra na lista (marcado como
     #  "current"), para já vir selecionado quando tiver fornecedor.
@@ -280,32 +326,50 @@ class InventoryBeneficiamentoService(InventoryService):
         "peso",
         "volumes",
         "batch_id",
+        "report_id",
     ]
 
     @staticmethod
     def list_mix_options(client: OdooClient, beneficiamento_id: int) -> Dict[str, Any]:
+        """Opções do modal "Misturar Material"."""
+        return InventoryBeneficiamentoService._list_selection_options(client, beneficiamento_id, require_batch=False)
+
+    @staticmethod
+    def list_report_options(client: OdooClient, beneficiamento_id: int) -> Dict[str, Any]:
+        """Opções do modal "Gerar Relatório" (apenas itens com lote)."""
+        return InventoryBeneficiamentoService._list_selection_options(client, beneficiamento_id, require_batch=True)
+
+    @staticmethod
+    def _list_selection_options(client: OdooClient, beneficiamento_id: int, require_batch: bool) -> Dict[str, Any]:
+        domain = [
+            ("stage_id", "=", InventoryBeneficiamentoService.MIX_STAGE_ID),
+            ("report_id", "=", False),
+        ]
+        if require_batch:
+            domain.append(("batch_id", "!=", False))
+
         try:
             candidates = client.execute(
                 InventoryBeneficiamentoService.MODEL,
                 "search_read",
-                [
-                    ("stage_id", "=", InventoryBeneficiamentoService.MIX_STAGE_ID),
-                    ("report_id", "=", False),
-                ],
+                domain,
                 fields=InventoryBeneficiamentoService.MIX_FIELDS,
                 order="name asc, id asc",
             )
             if not any(candidate["id"] == beneficiamento_id for candidate in candidates):
-                candidates += client.execute(
+                current = client.execute(
                     InventoryBeneficiamentoService.MODEL,
                     "read",
                     [beneficiamento_id],
                     fields=InventoryBeneficiamentoService.MIX_FIELDS,
                 )
+                # No relatório, o picking aberto só entra se puder ser incluído.
+                if not require_batch or (current and current[0].get("batch_id") and not current[0].get("report_id")):
+                    candidates += current
         except (KeyError, OSError, xmlrpc.client.Error) as error:
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,
-                detail="Não foi possível consultar os itens para misturar.",
+                detail="Não foi possível consultar os itens do beneficiamento.",
             ) from error
 
         many2one = InventoryBeneficiamentoService._many2one
@@ -357,13 +421,23 @@ class InventoryBeneficiamentoService(InventoryService):
     #
     ####################################
     MIX_WIZARD_MODEL = "batch.wizard"
+    REPORT_WIZARD_MODEL = "beneficiamento.wizard"
 
     @staticmethod
-    def mix_material(client: OdooClient, supplier_id: int, beneficiamento_ids: List[int]) -> Dict[str, Any]:
-        default_message = "Não foi possível misturar o material no Odoo."
-
+    def _run_supplier_wizard(
+        client: OdooClient,
+        wizard_model: str,
+        method: str,
+        supplier_id: int,
+        beneficiamento_ids: List[int],
+        default_message: str,
+    ) -> None:
+        """
+        Cria o wizard (fornecedor + beneficiamentos) e executa o botão dele,
+        como o usuário faz no Odoo.
+        """
         try:
-            # Mesmo domínio do wizard no Odoo: todos os itens precisam ser do fornecedor escolhido.
+            # Mesmo domínio dos wizards no Odoo: todos os itens precisam ser do fornecedor escolhido.
             matching_count = client.execute(
                 InventoryBeneficiamentoService.MODEL,
                 "search_count",
@@ -383,7 +457,7 @@ class InventoryBeneficiamentoService(InventoryService):
 
         try:
             wizard_id = client.execute(
-                InventoryBeneficiamentoService.MIX_WIZARD_MODEL,
+                wizard_model,
                 "create",
                 [{
                     "fornecedor_subcontratacao_id": supplier_id,
@@ -398,13 +472,20 @@ class InventoryBeneficiamentoService(InventoryService):
         if isinstance(wizard_id, (list, tuple)):
             wizard_id = wizard_id[0] if wizard_id else None
         if not wizard_id:
-            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="O Odoo não conseguiu abrir o wizard de mistura de material.")
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="O Odoo não conseguiu abrir o wizard do beneficiamento.")
 
-        InventoryBeneficiamentoService._execute_action(
+        InventoryBeneficiamentoService._execute_action(client, wizard_model, method, [wizard_id], default_message)
+
+    @staticmethod
+    def mix_material(client: OdooClient, supplier_id: int, beneficiamento_ids: List[int]) -> Dict[str, Any]:
+        default_message = "Não foi possível misturar o material no Odoo."
+
+        InventoryBeneficiamentoService._run_supplier_wizard(
             client,
             InventoryBeneficiamentoService.MIX_WIZARD_MODEL,
             "action_create_batch",
-            [wizard_id],
+            supplier_id,
+            beneficiamento_ids,
             default_message,
         )
 
@@ -419,6 +500,88 @@ class InventoryBeneficiamentoService(InventoryService):
             "beneficiamento_ids": beneficiamento_ids,
             "batch_id": batch_id,
             "batch_name": batch_name,
+        }
+
+    ####################################
+    #  GERAR RELATÓRIO
+    ####################################
+    #
+    #  Botão "Gerar Relatório" do formulário: abre o beneficiamento.wizard
+    #  com o fornecedor e os itens e executa
+    #  action_gerar_subcontratado_consolidado. O Odoo valida peso, lote,
+    #  fornecedor da PO e preço do serviço, cria o subcontratado.consolidado
+    #  (REL-SUBCON/ano/sequência) com uma linha por item, marca o picking
+    #  para gerar a NF e grava o report_id em cada beneficiamento.
+    #
+    ####################################
+    @staticmethod
+    def generate_report(client: OdooClient, supplier_id: int, beneficiamento_ids: List[int]) -> Dict[str, Any]:
+        default_message = "Não foi possível gerar o relatório no Odoo."
+
+        InventoryBeneficiamentoService._run_supplier_wizard(
+            client,
+            InventoryBeneficiamentoService.REPORT_WIZARD_MODEL,
+            "action_gerar_subcontratado_consolidado",
+            supplier_id,
+            beneficiamento_ids,
+            default_message,
+        )
+
+        record = InventoryBeneficiamentoService._read_one(client, beneficiamento_ids[0], ["report_id"], default_message)
+        report_id, report_name = InventoryBeneficiamentoService._many2one(record.get("report_id"))
+        if not report_id:
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="O Odoo não gravou o relatório no beneficiamento.")
+
+        return {
+            "success": True,
+            "supplier_id": supplier_id,
+            "beneficiamento_ids": beneficiamento_ids,
+            "report_id": report_id,
+            "report_name": report_name,
+        }
+
+    ####################################
+    #  CONCLUIR (VALIDAR)
+    ####################################
+    #
+    #  Botão "Validar" do formulário (visível na Montagem de Carga com
+    #  relatório gerado): beneficiamento.action_validate valida o peso,
+    #  atualiza peso/volumes/quantidade no picking de origem, ajusta o
+    #  preço da PO de subcontratação, valida o picking e move o registro
+    #  para "Liberado Para Faturar" (stage_id 3).
+    #
+    ####################################
+    RELEASED_STAGE_ID = 3
+
+    @staticmethod
+    def conclude(client: OdooClient, beneficiamento_id: int) -> Dict[str, Any]:
+        default_message = "Não foi possível concluir o beneficiamento no Odoo."
+
+        record = InventoryBeneficiamentoService._read_one(client, beneficiamento_id, ["stage_id", "report_id"], default_message)
+        stage_id = InventoryBeneficiamentoService._many2one(record.get("stage_id"))[0]
+        if stage_id != InventoryBeneficiamentoService.MIX_STAGE_ID or not record.get("report_id"):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Só é possível concluir na Montagem de Carga, depois de gerar o relatório.",
+            )
+
+        InventoryBeneficiamentoService._execute_action(
+            client,
+            InventoryBeneficiamentoService.MODEL,
+            "action_validate",
+            [beneficiamento_id],
+            default_message,
+        )
+
+        record = InventoryBeneficiamentoService._read_one(client, beneficiamento_id, ["stage_id"], default_message)
+        stage_id, stage_name = InventoryBeneficiamentoService._many2one(record.get("stage_id"))
+
+        return {
+            "success": True,
+            "beneficiamento_id": beneficiamento_id,
+            "stage_id": stage_id,
+            "stage_name": stage_name,
+            "released": stage_id == InventoryBeneficiamentoService.RELEASED_STAGE_ID,
         }
 
     ####################################
@@ -609,7 +772,8 @@ class InventoryBeneficiamentoService(InventoryService):
     #
     ####################################
     LABEL_REPORT_XMLID = ("indufix_custom", "action_report_batch_subcontract_label")
-    LABEL_DEVICE = "Qualidade - Argox OS-214EX PPLA"
+    # Mesma impressora das etiquetas das outras etapas.
+    LABEL_DEVICE = InventoryService.IOT_LABEL_DEVICE
     _label_report_id: Optional[int] = None
 
     @staticmethod
@@ -650,14 +814,15 @@ class InventoryBeneficiamentoService(InventoryService):
             default_message,
         )
 
+        # Mesmo fluxo das etiquetas das outras etapas (InventoryService.render_iot_label):
+        # o Odoo gera o documento e o navegador o envia ao IoT.
         try:
             report_id = InventoryBeneficiamentoService._get_label_report_id(client)
-            result = client.execute(
-                "ir.actions.report",
-                "iot_render",
+            iot_print = InventoryService.render_iot_label(
+                client,
                 report_id,
                 [batch_id],
-                {"device_id": InventoryBeneficiamentoService.LABEL_DEVICE},
+                InventoryBeneficiamentoService.LABEL_DEVICE,
             )
         except HTTPException:
             raise
@@ -666,23 +831,135 @@ class InventoryBeneficiamentoService(InventoryService):
         except (OSError, xmlrpc.client.Error) as error:
             raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=default_message) from error
 
-        if not isinstance(result, (list, tuple)) or len(result) < 3 or not all(result[:3]):
-            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="O Odoo não retornou os dados da impressora para a etiqueta.")
+        return {
+            "success": True,
+            "message": "Dados da etiqueta gerados para impressão.",
+            "beneficiamento_id": beneficiamento_id,
+            "batch_id": batch_id,
+            **iot_print,
+        }
 
-        iot_host, device_identifier, document = result[0], result[1], result[2]
-        session_id = str(uuid.uuid4())
+    ####################################
+    #  BAIXAR PDF DO RELATÓRIO
+    ####################################
+    #
+    #  O relatório (subcontratado.consolidado) é um ir.actions.report
+    #  padrão do Odoo. Ele é renderizado com o mesmo iot_render usado nas
+    #  etiquetas, mas sem impressora: do retorno [host, impressora,
+    #  documento] só o documento (PDF em base64) é usado, e o app o
+    #  entrega ao navegador como download.
+    #
+    ####################################
+    REPORT_MODEL = "subcontratado.consolidado"
+    _report_pdf_action_id: Optional[int] = None
+
+    @staticmethod
+    def _get_report_pdf_action_id(client: OdooClient) -> int:
+        cls = InventoryBeneficiamentoService
+        if cls._report_pdf_action_id:
+            return cls._report_pdf_action_id
+
+        reports = client.execute(
+            "ir.actions.report",
+            "search_read",
+            [("model", "=", cls.REPORT_MODEL), ("report_type", "=", "qweb-pdf")],
+            fields=["id", "name"],
+            order="id asc",
+            limit=1,
+        )
+        if not reports:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail="Nenhum relatório em PDF está cadastrado no Odoo para o Subcontratado Consolidado.",
+            )
+
+        cls._report_pdf_action_id = int(reports[0]["id"])
+        return cls._report_pdf_action_id
+
+    @staticmethod
+    def _decode_document(document: Any) -> bytes:
+        """O documento do iot_render chega em base64 (texto, bytes ou xmlrpc Binary)."""
+        if isinstance(document, xmlrpc.client.Binary):
+            document = document.data
+        if isinstance(document, str):
+            document = document.encode()
+        return base64.b64decode(document)
+
+    @staticmethod
+    def download_report_pdf(client: OdooClient, beneficiamento_id: int) -> Tuple[bytes, str]:
+        default_message = "Não foi possível gerar o PDF do relatório no Odoo."
+
+        record = InventoryBeneficiamentoService._read_one(client, beneficiamento_id, ["report_id"], default_message)
+        report_id, report_name = InventoryBeneficiamentoService._many2one(record.get("report_id"))
+        if not report_id:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Gere o relatório antes de baixar o PDF.")
+
+        try:
+            action_id = InventoryBeneficiamentoService._get_report_pdf_action_id(client)
+            result = client.execute(
+                "ir.actions.report",
+                "iot_render",
+                action_id,
+                [report_id],
+                {"device_id": False},
+            )
+        except HTTPException:
+            raise
+        except xmlrpc.client.Fault as error:
+            raise InventoryBeneficiamentoService._odoo_error(error, default_message) from error
+        except (OSError, xmlrpc.client.Error) as error:
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=default_message) from error
+
+        document = result[2] if isinstance(result, (list, tuple)) and len(result) >= 3 else None
+        if not document:
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="O Odoo não retornou o PDF do relatório.")
+
+        try:
+            pdf = InventoryBeneficiamentoService._decode_document(document)
+        except (ValueError, TypeError) as error:
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="O PDF do relatório veio em formato inválido.") from error
+
+        # "REL-SUBCON/2026/000005" -> "REL-SUBCON-2026-000005.pdf"
+        filename = re.sub(r"[^A-Za-z0-9._-]+", "-", report_name or f"relatorio-{report_id}").strip("-") + ".pdf"
+        return pdf, filename
+
+    ####################################
+    #  SOLICITAR CORREÇÃO DE PESO
+    ####################################
+    #
+    #  Botão "Alteração de Peso" do formulário (visível com divergência de
+    #  peso): beneficiamento.action_criar_ticket_helpdesk_peso apenas repassa
+    #  para o picking de origem. Por isso é reaproveitado o mesmo fluxo da
+    #  separação (InventoryService.action_corrigir_peso_produto): abre o
+    #  ticket de correção de peso no helpdesk e marca o picking de origem
+    #  com o marcador 34 (correção solicitada).
+    #
+    ####################################
+    @staticmethod
+    def request_weight_correction(client: OdooClient, beneficiamento_id: int) -> Dict[str, Any]:
+        default_message = "Não foi possível solicitar a correção de peso no Odoo."
+
+        record = InventoryBeneficiamentoService._read_one(
+            client,
+            beneficiamento_id,
+            ["stage_id", "picking_origem_id", "divergencia_peso_picking"],
+            default_message,
+        )
+        stage_id = InventoryBeneficiamentoService._many2one(record.get("stage_id"))[0]
+        picking_id = InventoryBeneficiamentoService._many2one(record.get("picking_origem_id"))[0]
+
+        if stage_id != InventoryBeneficiamentoService.MIX_STAGE_ID:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="A correção de peso só pode ser solicitada na Montagem de Carga.")
+        if not picking_id:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Este beneficiamento não possui picking de origem.")
+        if not record.get("divergencia_peso_picking"):
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Este picking não possui divergência de peso.")
+
+        result = InventoryService.action_corrigir_peso_produto(client, {"picking_id": picking_id})
 
         return {
             "success": True,
             "beneficiamento_id": beneficiamento_id,
-            "batch_id": batch_id,
-            "session_id": session_id,
-            "iot_url": f"https://{iot_host}/hw_drivers/action",
-            "payload": {
-                "params": {
-                    "data": json.dumps({"document": document}),
-                    "device_identifier": device_identifier,
-                    "session_id": session_id,
-                }
-            },
+            "picking_id": picking_id,
+            "ticket_id": result.get("ticket_id") if isinstance(result, dict) else None,
         }

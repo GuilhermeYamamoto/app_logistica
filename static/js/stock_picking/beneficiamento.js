@@ -19,6 +19,21 @@
     // stage_id da Montagem de Carga: único estágio em que o Odoo exibe o alerta de qualidade.
     const QUALITY_ALERT_STAGE_ID = 2;
 
+    // stage_id de "Liberado Para Faturar": o beneficiamento já foi concluído (validado).
+    const RELEASED_STAGE_ID = 3;
+
+    // Lotes (batch) com etiqueta impressa nesta sessão. A etiqueta é do lote, então
+    // todos os itens misturados no mesmo batch compartilham a impressão. Limpo no login.
+    const PRINTED_LABELS_STORAGE_KEY = "app_logistica:beneficiamento:etiquetasImpressas";
+
+    // Relatórios (report_id) com o PDF baixado nesta sessão. Limpo no login.
+    const DOWNLOADED_REPORTS_STORAGE_KEY = "app_logistica:beneficiamento:relatoriosBaixados";
+
+    // Ícones usados só nesta etapa (mesmo traço dos ícones do base.js).
+    const LOCAL_ICON_PATHS = {
+        report: '<path d="M7 3.5h7l4 4v13H7z"/><path d="M14 3.5v4h4M9.8 12h5.4M9.8 15.5h5.4"/>',
+    };
+
     // Cor do status de cada coluna, seguindo os status das outras etapas.
     const STATUS_CLASS_BY_TONE = {
         pending: "status-waiting",
@@ -63,14 +78,17 @@
         detailView: document.getElementById("beneficiamentoDetailView"),
         detailCard: document.getElementById("beneficiamentoDetailCard"),
         detailBack: document.getElementById("beneficiamentoDetailBack"),
-        mixForm: document.getElementById("mixMaterialForm"),
-        mixInfo: document.getElementById("mixMaterialInfo"),
-        mixSupplierList: document.getElementById("mixSupplierList"),
-        mixSupplierEmpty: document.getElementById("mixSupplierEmpty"),
-        mixItemList: document.getElementById("mixItemList"),
-        mixItemsEmpty: document.getElementById("mixItemsEmpty"),
-        mixItemsCounter: document.getElementById("mixItemsCounter"),
-        mixSubmit: document.getElementById("mixMaterialSubmit"),
+        selectionForm: document.getElementById("supplierItemsForm"),
+        selectionKicker: document.getElementById("supplierItemsKicker"),
+        selectionTitle: document.getElementById("supplierItemsTitle"),
+        selectionInfo: document.getElementById("supplierItemsInfo"),
+        selectionSupplierList: document.getElementById("supplierItemsSupplierList"),
+        selectionSupplierEmpty: document.getElementById("supplierItemsSupplierEmpty"),
+        selectionItemsLabel: document.getElementById("supplierItemsItemsLabel"),
+        selectionItemList: document.getElementById("supplierItemsItemList"),
+        selectionItemsEmpty: document.getElementById("supplierItemsItemsEmpty"),
+        selectionItemsCounter: document.getElementById("supplierItemsCounter"),
+        selectionSubmit: document.getElementById("supplierItemsSubmit"),
         weightForm: document.getElementById("weightForm"),
         weightInfo: document.getElementById("weightModalInfo"),
         weightInput: document.getElementById("weightInput"),
@@ -81,6 +99,12 @@
         volumesForm: document.getElementById("volumesForm"),
         volumesInfo: document.getElementById("volumesModalInfo"),
         volumesInput: document.getElementById("volumesInput"),
+        printOptionsForm: document.getElementById("printOptionsForm"),
+        printOptionsInfo: document.getElementById("printOptionsInfo"),
+        printOptionReport: document.getElementById("printOptionReport"),
+        printOptionReportHint: document.getElementById("printOptionReportHint"),
+        printOptionLabel: document.getElementById("printOptionLabel"),
+        printOptionsSubmit: document.getElementById("printOptionsSubmit"),
     };
 
     /* =========================================================
@@ -171,6 +195,104 @@
         return statuses;
     }
 
+    function iconSvg(name, className = "") {
+        if (LOCAL_ICON_PATHS[name]) {
+            return `<svg class="ui-icon ${className}" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${LOCAL_ICON_PATHS[name]}</svg>`;
+        }
+        return AppIcons.svg(name, className);
+    }
+
+    /* Conjuntos de ids guardados na sessão do navegador. */
+    function readStoredIds(key) {
+        try {
+            const stored = JSON.parse(window.sessionStorage.getItem(key));
+            return new Set(Array.isArray(stored) ? stored.map(Number) : []);
+        } catch (error) {
+            return new Set();
+        }
+    }
+
+    function addStoredId(key, id) {
+        const ids = readStoredIds(key);
+        ids.add(Number(id));
+
+        try {
+            window.sessionStorage.setItem(key, JSON.stringify([...ids]));
+        } catch (error) {
+            console.warn("Não foi possível salvar o progresso do beneficiamento na sessão:", error);
+        }
+    }
+
+    // Etiqueta impressa: por batch (itens misturados compartilham a etiqueta).
+    function hasPrintedLabel(record) {
+        return Boolean(record.batch_id) && readStoredIds(PRINTED_LABELS_STORAGE_KEY).has(Number(record.batch_id));
+    }
+
+    function markLabelPrinted(record) {
+        addStoredId(PRINTED_LABELS_STORAGE_KEY, record.batch_id);
+    }
+
+    // PDF baixado: por relatório (subcontratado.consolidado).
+    function hasDownloadedReport(record) {
+        return Boolean(record.report_id) && readStoredIds(DOWNLOADED_REPORTS_STORAGE_KEY).has(Number(record.report_id));
+    }
+
+    function markReportDownloaded(record) {
+        addStoredId(DOWNLOADED_REPORTS_STORAGE_KEY, record.report_id);
+    }
+
+    /* Balanço do botão de imprimir: mesmo comportamento do recebimento qualidade
+       (classe "print-action-shaking" do base.css a cada 2 segundos até imprimir). */
+    function triggerPrintButtonShake(button) {
+        if (!button || button.disabled || button.dataset.printButtonPrinted === "true") {
+            return;
+        }
+
+        button.classList.remove("print-action-shaking");
+        void button.offsetWidth;
+        button.classList.add("print-action-shaking");
+
+        window.setTimeout(() => {
+            button.classList.remove("print-action-shaking");
+        }, 700);
+    }
+
+    function stopPrintButtonAttention(button) {
+        if (!button || !button.dataset.printButtonShakeTimer) {
+            return;
+        }
+
+        window.clearInterval(Number(button.dataset.printButtonShakeTimer));
+        delete button.dataset.printButtonShakeTimer;
+        button.classList.remove("print-action-shaking");
+    }
+
+    function startPrintButtonAttention(button) {
+        if (!button || button.dataset.printButtonPrinted === "true" || button.dataset.printButtonShakeTimer) {
+            return;
+        }
+
+        button.dataset.printButtonShakeTimer = String(
+            window.setInterval(() => {
+                if (!button.isConnected || button.dataset.printButtonPrinted === "true") {
+                    stopPrintButtonAttention(button);
+                    return;
+                }
+
+                triggerPrintButtonShake(button);
+            }, 2000),
+        );
+    }
+
+    function markPrintButtonPrinted(button) {
+        if (!button) {
+            return;
+        }
+
+        button.dataset.printButtonPrinted = "true";
+        stopPrintButtonAttention(button);
+    }
+
     async function requestJson(url, options = {}) {
         const response = await fetch(url, {
             cache: "no-store",
@@ -257,11 +379,33 @@
             card.append(details);
         }
 
-        card.addEventListener("click", () => openDetail(record.id));
+        // Correção de peso solicitada: faixa diagonal no canto do card, no
+        // mesmo estilo da tarja de estoque do recebimento qualidade.
+        if (record.correctionRequested) {
+            const banner = createElement("div", "correction-diagonal-banner");
+            banner.innerHTML = `${iconSvg("tool")}<span>CORREÇÃO DE PESO</span>`;
+            banner.setAttribute("aria-label", "Correção de peso solicitada");
+
+            const bannerClip = createElement("div", "correction-diagonal-clip");
+            bannerClip.append(banner);
+            card.classList.add("has-correction-banner");
+            card.append(bannerClip);
+        }
+
+        // Só o clique do usuário espera ações em andamento; a abertura pela URL
+        // (link direto, voltar/avançar) não pode ser barrada pela carga inicial
+        // do base.js (ex.: causas do alerta de qualidade).
+        const openFromCard = () => {
+            if (!inventory.isActionInProgress()) {
+                openDetail(record.id);
+            }
+        };
+
+        card.addEventListener("click", openFromCard);
         card.addEventListener("keydown", (event) => {
             if (event.key === "Enter" || event.key === " ") {
                 event.preventDefault();
-                openDetail(record.id);
+                openFromCard();
             }
         });
 
@@ -370,10 +514,6 @@
     }
 
     function openDetail(recordId, { updateUrl = true } = {}) {
-        if (inventory.isActionInProgress()) {
-            return;
-        }
-
         const record = inventory.getRecord(recordId);
         if (!record) {
             inventory.showToast("Picking não encontrado no kanban.", "!");
@@ -395,6 +535,7 @@
     function closeDetail({ updateUrl = true, replace = false } = {}) {
         detail.recordId = null;
         detail.mode = null;
+        elements.detailCard?.querySelectorAll(".print-action").forEach(stopPrintButtonAttention);
 
         if (updateUrl) {
             setDetailUrl(null, { replace });
@@ -420,7 +561,7 @@
         );
         button.type = "button";
         button.disabled = disabled;
-        button.innerHTML = AppIcons.svg(icon, "action-icon-small");
+        button.innerHTML = iconSvg(icon, "action-icon-small");
 
         const text = createElement("span", "beneficiamento-action-text");
         text.append(createElement("span", "beneficiamento-action-label", label));
@@ -445,18 +586,149 @@
         renderDetail();
     }
 
+    // Alerta de qualidade (o Odoo só o exibe na Montagem de Carga). Ocupa a
+    // linha inteira, exceto quando divide a linha com outro botão.
+    function createQualityAlertAction(record, wide) {
+        return createDetailAction({
+            label: "ALERTA DE QUALIDADE",
+            icon: "alert",
+            className: "quality-action",
+            wide,
+            onClick: () => inventory.openQuality(record),
+        });
+    }
+
+    // Há divergência de peso a corrigir (campo divergencia_peso_picking do Odoo)?
+    function needsWeightCorrection(record) {
+        return Boolean(record.divergencia_peso_picking) && !record.correctionRequested;
+    }
+
+    // Linha do alerta de qualidade: com divergência de peso, divide a linha
+    // com "SOLICITAR CORREÇÃO DE PESO"; sem divergência, ocupa a linha inteira.
+    function createQualityActions(record) {
+        if (!needsWeightCorrection(record)) {
+            return [createQualityAlertAction(record, true)];
+        }
+
+        return [
+            createQualityAlertAction(record, false),
+            createDetailAction({
+                label: "SOLICITAR CORREÇÃO DE PESO",
+                icon: "tool",
+                className: "correction-action",
+                onClick: () => requestWeightCorrection(record),
+            }),
+        ];
+    }
+
+    // Fases do picking (na ordem do processo no Odoo):
+    //   1. sem lote ............ escolha (criar lote | misturar) e depois peso,
+    //                            volume, alerta (só na Montagem de Carga) e o botão escolhido
+    //   2. lote criado ......... alerta de qualidade + gerar relatório
+    //   3. relatório gerado .... alerta | imprimir etiqueta (etiqueta e PDF do relatório)
+    //                            + concluído (liberado depois de imprimir e baixar o PDF)
+    //   4. Liberado p/ Faturar . beneficiamento concluído
     function renderDetailActions(record) {
         const container = elements.detailCard?.querySelector('[data-detail="actions"]');
         if (!container) {
             return;
         }
 
-        const hasBatch = Boolean(record.batch_id);
+        // O balanço do botão de etiqueta usa um intervalo; encerra antes de trocar os botões.
+        container.querySelectorAll(".print-action").forEach(stopPrintButtonAttention);
 
-        // 1º passo: escolher entre criar lote e misturar material (apenas visual).
-        if (!hasBatch && !detail.mode) {
-            container.className = "beneficiamento-detail-actions beneficiamento-detail-actions--choice";
-            container.replaceChildren(
+        const setActions = (actions, modifier = "") => {
+            container.className = `beneficiamento-detail-actions${modifier ? ` beneficiamento-detail-actions--${modifier}` : ""}`;
+            container.replaceChildren(...actions);
+        };
+
+        // 4. Concluído no Odoo.
+        if (Number(record.stageId) === RELEASED_STAGE_ID) {
+            setActions([
+                createDetailAction({
+                    label: "BENEFICIAMENTO CONCLUÍDO",
+                    icon: "circleCheck",
+                    className: "validation-action",
+                    wide: true,
+                    disabled: true,
+                    hint: record.report_name ? `Relatório ${record.report_name}` : null,
+                }),
+            ]);
+            return;
+        }
+
+        // 3. Relatório gerado: imprimir a etiqueta e baixar o PDF do relatório
+        // (mesmo modal) liberam o CONCLUÍDO.
+        if (record.report_id) {
+            const printed = hasPrintedLabel(record);
+            const downloaded = hasDownloadedReport(record);
+            const pending = [
+                printed ? null : "imprimir a etiqueta",
+                downloaded ? null : "baixar o PDF",
+            ].filter(Boolean);
+
+            const printButton = createDetailAction({
+                label: "IMPRIMIR ETIQUETA",
+                icon: "print",
+                className: "print-action",
+                hint: pending.length ? `Falta ${pending.join(" e ")}` : "Etiqueta e PDF concluídos",
+            });
+            printButton.addEventListener("click", () => {
+                if (!inventory.isActionInProgress()) {
+                    openPrintOptionsModal(record, printButton);
+                }
+            });
+
+            // O balanço continua enquanto faltar a etiqueta ou o PDF.
+            if (pending.length) {
+                startPrintButtonAttention(printButton);
+            } else {
+                markPrintButtonPrinted(printButton);
+            }
+
+            // Sem divergência, a etiqueta divide a linha com o alerta; com
+            // divergência, o alerta divide com a correção e a etiqueta desce.
+            const qualityActions = needsWeightCorrection(record)
+                ? createQualityActions(record)
+                : [createQualityAlertAction(record, false)];
+            if (qualityActions.length > 1) {
+                printButton.classList.add("beneficiamento-action--wide");
+            }
+
+            setActions([
+                ...qualityActions,
+                printButton,
+                createDetailAction({
+                    label: "CONCLUÍDO",
+                    icon: "check",
+                    className: "validation-action",
+                    wide: true,
+                    disabled: pending.length > 0,
+                    hint: record.report_name ? `Relatório ${record.report_name}` : null,
+                    onClick: () => concludeBeneficiamento(record),
+                }),
+            ]);
+            return;
+        }
+
+        // 2. Lote criado: alerta de qualidade e gerar o relatório.
+        if (record.batch_id) {
+            setActions([
+                ...createQualityActions(record),
+                createDetailAction({
+                    label: "GERAR RELATÓRIO",
+                    icon: "report",
+                    className: "package-action",
+                    wide: true,
+                    onClick: () => openSelectionModal("relatorio", record),
+                }),
+            ]);
+            return;
+        }
+
+        // 1a. Escolher entre criar lote e misturar material (apenas visual).
+        if (!detail.mode) {
+            setActions([
                 createDetailAction({
                     label: "CRIAR LOTE",
                     icon: "package",
@@ -469,45 +741,13 @@
                     className: "package-action",
                     onClick: () => chooseMode("misturar"),
                 }),
-            );
+            ], "choice");
             return;
         }
 
-        // 2º passo: ações do picking, finalizando com o botão escolhido.
-        let finalAction;
-        if (hasBatch) {
-            finalAction = createDetailAction({
-                label: `LOTE ${record.batch_name || ""} CRIADO`.replace(/\s+/g, " "),
-                icon: "circleCheck",
-                className: "validation-action",
-                wide: true,
-                disabled: true,
-            });
-        } else if (detail.mode === "lote") {
-            finalAction = createDetailAction({
-                label: "CRIAR LOTE",
-                icon: "package",
-                className: "validation-action",
-                wide: true,
-                onClick: () => createBatch(record),
-            });
-        } else {
-            finalAction = createDetailAction({
-                label: "MISTURAR MATERIAL",
-                icon: "layers",
-                className: "validation-action",
-                wide: true,
-                onClick: () => openMixMaterial(record),
-            });
-        }
-
-        // No Odoo o alerta só aparece na Montagem de Carga e a etiqueta é
-        // gerada a partir do batch (lote).
-        const canOpenQualityAlert = Number(record.stageId) === QUALITY_ALERT_STAGE_ID;
-        const canPrintLabel = hasBatch;
-
-        container.className = "beneficiamento-detail-actions";
-        container.replaceChildren(
+        // 1b. Ações do picking, finalizando com o botão escolhido. O alerta de
+        // qualidade só existe na Montagem de Carga (como no Odoo).
+        const actions = [
             createDetailAction({
                 label: "ADICIONAR PESO",
                 icon: "scale",
@@ -524,24 +764,29 @@
                 hint: Number(record.volumes) > 0 ? `Atual: ${formatVolumes(record.volumes)}` : null,
                 onClick: () => openVolumesModal(record),
             }),
-            createDetailAction({
-                label: "ALERTA DE QUALIDADE",
-                icon: "alert",
-                className: "quality-action",
-                disabled: !canOpenQualityAlert,
-                hint: canOpenQualityAlert ? null : "Disponível na Montagem de Carga",
-                onClick: () => inventory.openQuality(record),
-            }),
-            createDetailAction({
-                label: "IMPRIMIR ETIQUETA",
-                icon: "print",
-                className: "print-action",
-                disabled: !canPrintLabel,
-                hint: canPrintLabel ? null : "Crie o lote primeiro",
-                onClick: () => printLabel(record),
-            }),
-            finalAction,
-        );
+        ];
+
+        if (Number(record.stageId) === QUALITY_ALERT_STAGE_ID) {
+            actions.push(...createQualityActions(record));
+        }
+
+        actions.push(detail.mode === "lote"
+            ? createDetailAction({
+                label: "CRIAR LOTE",
+                icon: "package",
+                className: "validation-action",
+                wide: true,
+                onClick: () => createBatch(record),
+            })
+            : createDetailAction({
+                label: "MISTURAR MATERIAL",
+                icon: "layers",
+                className: "validation-action",
+                wide: true,
+                onClick: () => openSelectionModal("misturar", record),
+            }));
+
+        setActions(actions);
     }
 
     function renderDetail() {
@@ -553,6 +798,11 @@
         const tone = TONE_BY_STAGE_ID[record.stageId] || "pending";
         elements.detailCard.className =
             `picking-card beneficiamento-card beneficiamento-detail-card beneficiamento-card--${tone}`;
+
+        // Correção de peso solicitada: mesma tarja da separação (o picking fica
+        // apagado e travado até o peso ser corrigido no Odoo).
+        elements.detailCard.classList.toggle("correction-requested", Boolean(record.correctionRequested));
+        window.AppTarja.set(elements.detailCard, record.correctionRequested ? "correction" : null);
 
         setDetailText("reference", record.reference);
         setDetailText("deliveryDate", formatDate(record.deliveryDate));
@@ -853,7 +1103,10 @@
        à impressora, como nas demais etapas.
     ========================================================= */
 
-    async function printLabel(record) {
+    // A etiqueta só conta como impressa (e libera o GERAR RELATÓRIO) quando o
+    // IoT devolve o retorno serializado: resposta HTTP de sucesso com um JSON
+    // válido e sem "error" (as rotas do IoT respondem em JSON-RPC).
+    async function printLabel(record, button) {
         try {
             await inventory.runAction(async () => {
                 const data = await requestJson(
@@ -865,16 +1118,41 @@
                     throw new Error("Resposta inválida do servidor para impressão.");
                 }
 
-                const iotResponse = await fetch(data.iot_url, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(data.payload),
-                });
+                // Falha de rede (IoT desligado, fora da rede ou certificado HTTPS
+                // não aceito no navegador): o fetch não recebe resposta nenhuma.
+                let iotResponse;
+                try {
+                    iotResponse = await fetch(data.iot_url, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(data.payload),
+                    });
+                } catch (networkError) {
+                    console.error("Falha ao conectar no IoT:", data.iot_url, networkError);
+                    throw new Error(
+                        `Não foi possível conectar à impressora (IoT ${new URL(data.iot_url).host}). ` +
+                        "Verifique se o IoT está ligado e se o certificado dele foi aceito neste navegador.",
+                    );
+                }
+
+                const iotResult = await iotResponse.json().catch(() => undefined);
 
                 if (!iotResponse.ok) {
-                    const body = await iotResponse.json().catch(() => iotResponse.statusText);
-                    throw new Error(`Erro IoT: ${iotResponse.status} - ${JSON.stringify(body)}`);
+                    throw new Error(`Erro IoT: ${iotResponse.status} - ${JSON.stringify(iotResult ?? iotResponse.statusText)}`);
                 }
+
+                if (iotResult === undefined || iotResult === null) {
+                    throw new Error("A impressora não retornou a confirmação da impressão. Tente novamente.");
+                }
+
+                if (iotResult.error) {
+                    const message = iotResult.error.data?.message || iotResult.error.message || JSON.stringify(iotResult.error);
+                    throw new Error(`Erro IoT: ${message}`);
+                }
+
+                markLabelPrinted(record);
+                markPrintButtonPrinted(button);
+                renderDetail();
 
                 inventory.showToast(`ETIQUETA DO ${record.reference} ENVIADA PARA IMPRESSÃO`);
             });
@@ -885,10 +1163,226 @@
     }
 
     /* =========================================================
-       MODAL MISTURAR MATERIAL (batch.wizard)
+       MODAL DE IMPRESSÃO
+       Nesta etapa há duas saídas: a etiqueta do pacote (IoT) e o
+       download do PDF do relatório. O usuário escolhe uma ou as duas.
     ========================================================= */
 
-    const mix = {
+    const printOptions = {
+        record: null,
+        button: null,
+    };
+
+    function updatePrintOptionsSubmit() {
+        if (elements.printOptionsSubmit) {
+            elements.printOptionsSubmit.disabled =
+                !elements.printOptionReport?.checked && !elements.printOptionLabel?.checked;
+        }
+    }
+
+    function openPrintOptionsModal(record, button) {
+        printOptions.record = record;
+        printOptions.button = button;
+
+        if (elements.printOptionsInfo) {
+            elements.printOptionsInfo.textContent =
+                [record.reference, record.batch_name ? `Lote ${record.batch_name}` : null].filter(Boolean).join(" • ");
+        }
+
+        // As duas opções vêm sempre marcadas. O PDF só existe depois de gerar
+        // o relatório (report_id); sem ele a opção fica desabilitada.
+        const hasReport = Boolean(record.report_id);
+        if (elements.printOptionReport) {
+            elements.printOptionReport.checked = hasReport;
+            elements.printOptionReport.disabled = !hasReport;
+        }
+        if (elements.printOptionReportHint) {
+            elements.printOptionReportHint.textContent = hasReport
+                ? `Download do relatório ${record.report_name || "de subcontratação"}`
+                : "Disponível após gerar o relatório";
+        }
+        if (elements.printOptionLabel) {
+            elements.printOptionLabel.checked = true;
+        }
+        updatePrintOptionsSubmit();
+
+        window.AppUI.openModal("printOptionsModal");
+    }
+
+    // Nome do arquivo enviado pelo servidor (Content-Disposition).
+    function getDownloadFilename(response, fallback) {
+        const header = response.headers.get("Content-Disposition") || "";
+        const match = header.match(/filename="?([^";]+)"?/i);
+        return match ? match[1] : fallback;
+    }
+
+    // Baixa o PDF do relatório (subcontratado.consolidado) e inicia o
+    // download no navegador automaticamente.
+    async function downloadReportPdf(record) {
+        try {
+            await inventory.runAction(async () => {
+                const response = await fetch(
+                    `/api/inventario/beneficiamentos/${record.id}/relatorio-pdf`,
+                    { cache: "no-store" },
+                );
+
+                if (!response.ok) {
+                    const data = await response.json().catch(() => null);
+                    throw new Error(data?.detail || `Erro ao baixar o relatório (HTTP ${response.status}).`);
+                }
+
+                const blob = await response.blob();
+                const url = URL.createObjectURL(blob);
+                const link = createElement("a");
+                link.href = url;
+                link.download = getDownloadFilename(response, `${record.report_name || "relatorio"}.pdf`);
+                document.body.append(link);
+                link.click();
+                link.remove();
+                window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+                markReportDownloaded(record);
+                renderDetail();
+
+                inventory.showToast(`DOWNLOAD DO RELATÓRIO ${record.report_name || ""} INICIADO`.replace(/\s+/g, " ").trim());
+            });
+        } catch (error) {
+            console.error("Erro ao baixar o PDF do relatório:", error);
+            inventory.showToast(error.message || "Não foi possível baixar o PDF do relatório.", "!");
+        }
+    }
+
+    async function submitPrintOptions(event) {
+        event.preventDefault();
+
+        const { record, button } = printOptions;
+        const downloadReport = Boolean(elements.printOptionReport?.checked);
+        const printEtiqueta = Boolean(elements.printOptionLabel?.checked);
+
+        if (!record || inventory.isActionInProgress() || (!downloadReport && !printEtiqueta)) {
+            return;
+        }
+
+        window.AppUI.closeModal("printOptionsModal");
+
+        if (printEtiqueta) {
+            await printLabel(record, button);
+        }
+
+        if (downloadReport) {
+            downloadReportPdf(record);
+        }
+    }
+
+    [elements.printOptionReport, elements.printOptionLabel].forEach((input) => {
+        input?.addEventListener("change", updatePrintOptionsSubmit);
+    });
+    elements.printOptionsForm?.addEventListener("submit", submitPrintOptions);
+
+    // SOLICITAR CORREÇÃO DE PESO: mesmo fluxo da separação, no picking de
+    // origem (ticket no helpdesk + marcador 34). O picking fica com a tarja.
+    async function requestWeightCorrection(record) {
+        if (inventory.isActionInProgress()) {
+            return;
+        }
+
+        const confirmed = await window.AppUI.confirmAction({
+            kicker: "CORREÇÃO DE PESO",
+            title: "CORRIGIR PESO DIVERGENTE",
+            text: `Deseja solicitar a correção do peso divergente do picking ${record.reference}?`,
+            confirmLabel: "CORRIGIR PESO",
+        });
+
+        if (!confirmed) {
+            return;
+        }
+
+        try {
+            await inventory.runAction(async () => {
+                await requestJson(
+                    `/api/inventario/beneficiamentos/${record.id}/corrigir-peso`,
+                    { method: "POST", body: "{}" },
+                );
+
+                record.correctionRequested = true;
+                await reloadAfterAction();
+                renderDetail();
+                inventory.showToast(`Solicitada Correção de peso do picking ${record.reference} com sucesso!`);
+            });
+        } catch (error) {
+            console.error("Erro ao solicitar correcao de peso:", error);
+            inventory.showToast(error.message || "Não foi possível solicitar a correção do peso do produto.", "!");
+        }
+    }
+
+    // CONCLUIR: beneficiamento.action_validate (botão "Validar" do Odoo).
+    async function concludeBeneficiamento(record) {
+        if (inventory.isActionInProgress()) {
+            return;
+        }
+
+        const confirmed = await window.AppUI.confirmAction({
+            kicker: "FINALIZAÇÃO",
+            title: "CONCLUIR BENEFICIAMENTO",
+            text: `Deseja concluir o beneficiamento ${record.reference}? O picking de origem será validado e o registro irá para Liberado Para Faturar.`,
+            confirmLabel: "CONCLUIR",
+        });
+
+        if (!confirmed) {
+            return;
+        }
+
+        try {
+            await inventory.runAction(async () => {
+                await requestJson(
+                    `/api/inventario/beneficiamentos/${record.id}/concluir`,
+                    { method: "POST", body: "{}" },
+                );
+
+                await reloadAfterAction();
+                inventory.showToast("BENEFICIAMENTO CONCLUÍDO COM SUCESSO");
+            });
+        } catch (error) {
+            console.error("Erro ao concluir o beneficiamento:", error);
+            inventory.showToast(error.message || "Não foi possível concluir o beneficiamento.", "!");
+        }
+    }
+
+    /* =========================================================
+       MODAL FORNECEDOR + ITENS
+       Misturar Material (batch.wizard) e Gerar Relatório
+       (beneficiamento.wizard) usam o mesmo modal.
+    ========================================================= */
+
+    const SELECTION_MODES = {
+        misturar: {
+            kicker: "MISTURAR MATERIAL",
+            title: "CRIAR LOTE MISTURADO",
+            info: (record) => `Picking ${record.reference}. Escolha o fornecedor e os itens que serão misturados no mesmo lote.`,
+            itemsLabel: "Itens a misturar",
+            submitLabel: "CONCLUÍDO",
+            emptySuppliers: "Nenhum fornecedor com itens na Montagem de Carga.",
+            optionsUrl: (record) => `/api/inventario/beneficiamentos/${record.id}/misturar-material`,
+            submitUrl: "/api/inventario/beneficiamentos/misturar-material",
+            successMessage: (data) => `LOTE ${data.batch_name || ""} CRIADO COM SUCESSO`,
+            errorMessage: "Não foi possível misturar o material.",
+        },
+        relatorio: {
+            kicker: "GERAR RELATÓRIO",
+            title: "RELATÓRIO DE BENEFICIAMENTO",
+            info: (record) => `Picking ${record.reference}. Escolha o fornecedor e os itens que entram no relatório de subcontratação.`,
+            itemsLabel: "Itens do relatório",
+            submitLabel: "GERAR RELATÓRIO",
+            emptySuppliers: "Nenhum fornecedor com itens prontos para o relatório.",
+            optionsUrl: (record) => `/api/inventario/beneficiamentos/${record.id}/gerar-relatorio`,
+            submitUrl: "/api/inventario/beneficiamentos/gerar-relatorio",
+            successMessage: (data) => `RELATÓRIO ${data.report_name || ""} GERADO COM SUCESSO`,
+            errorMessage: "Não foi possível gerar o relatório.",
+        },
+    };
+
+    const selection = {
+        mode: null,
         record: null,
         suppliers: [],
         items: [],
@@ -919,23 +1413,23 @@
         return { option, input };
     }
 
-    function updateMixSubmit() {
-        const count = mix.selectedIds.size;
+    function updateSelectionSubmit() {
+        const count = selection.selectedIds.size;
 
-        if (elements.mixItemsCounter) {
-            elements.mixItemsCounter.textContent =
+        if (elements.selectionItemsCounter) {
+            elements.selectionItemsCounter.textContent =
                 `(${count} ${count === 1 ? "selecionado" : "selecionados"})`;
         }
 
-        if (elements.mixSubmit) {
-            elements.mixSubmit.disabled = !mix.supplierId || count === 0;
+        if (elements.selectionSubmit) {
+            elements.selectionSubmit.disabled = !selection.supplierId || count === 0;
         }
     }
 
-    function renderMixItems() {
-        const items = mix.items.filter((item) => item.supplier_id === mix.supplierId);
+    function renderSelectionItems() {
+        const items = selection.items.filter((item) => item.supplier_id === selection.supplierId);
 
-        elements.mixItemList?.replaceChildren(
+        elements.selectionItemList?.replaceChildren(
             ...items.map((item) => {
                 const subtitle = [
                     item.pickingName,
@@ -946,9 +1440,9 @@
 
                 const { option, input } = createMixOption({
                     type: "checkbox",
-                    name: "mixItem",
+                    name: "selectionItem",
                     value: item.id,
-                    checked: mix.selectedIds.has(item.id),
+                    checked: selection.selectedIds.has(item.id),
                     title: item.reference,
                     subtitle,
                     badge: item.current ? "ESTE PICKING" : null,
@@ -956,55 +1450,55 @@
 
                 input.addEventListener("change", () => {
                     if (input.checked) {
-                        mix.selectedIds.add(item.id);
+                        selection.selectedIds.add(item.id);
                     } else {
-                        mix.selectedIds.delete(item.id);
+                        selection.selectedIds.delete(item.id);
                     }
-                    updateMixSubmit();
+                    updateSelectionSubmit();
                 });
 
                 return option;
             }),
         );
 
-        if (elements.mixItemsEmpty) {
-            elements.mixItemsEmpty.textContent = mix.supplierId
+        if (elements.selectionItemsEmpty) {
+            elements.selectionItemsEmpty.textContent = selection.supplierId
                 ? "Nenhum item disponível para este fornecedor."
                 : "Selecione um fornecedor para ver os itens.";
-            elements.mixItemsEmpty.classList.toggle("hidden", items.length > 0);
+            elements.selectionItemsEmpty.classList.toggle("hidden", items.length > 0);
         }
 
-        updateMixSubmit();
+        updateSelectionSubmit();
     }
 
-    function selectMixSupplier(supplierId) {
-        mix.supplierId = supplierId;
+    function selectSelectionSupplier(supplierId) {
+        selection.supplierId = supplierId;
 
         // Ao trocar de fornecedor, só o picking aberto continua pré-selecionado.
-        mix.selectedIds = new Set(
-            mix.items
+        selection.selectedIds = new Set(
+            selection.items
                 .filter((item) => item.current && item.supplier_id === supplierId)
                 .map((item) => item.id),
         );
 
-        renderMixItems();
+        renderSelectionItems();
     }
 
-    function renderMixSuppliers() {
-        elements.mixSupplierList?.replaceChildren(
-            ...mix.suppliers.map((supplier) => {
+    function renderSelectionSuppliers() {
+        elements.selectionSupplierList?.replaceChildren(
+            ...selection.suppliers.map((supplier) => {
                 const { option, input } = createMixOption({
                     type: "radio",
-                    name: "mixSupplier",
+                    name: "selectionSupplier",
                     value: supplier.id,
-                    checked: supplier.id === mix.supplierId,
+                    checked: supplier.id === selection.supplierId,
                     title: supplier.name || "Sem nome",
                     subtitle: `${supplier.itemCount} ${supplier.itemCount === 1 ? "item" : "itens"}`,
                 });
 
                 input.addEventListener("change", () => {
                     if (input.checked) {
-                        selectMixSupplier(supplier.id);
+                        selectSelectionSupplier(supplier.id);
                     }
                 });
 
@@ -1012,75 +1506,87 @@
             }),
         );
 
-        elements.mixSupplierEmpty?.classList.toggle("hidden", mix.suppliers.length > 0);
+        elements.selectionSupplierEmpty?.classList.toggle("hidden", selection.suppliers.length > 0);
     }
 
-    async function openMixMaterial(record) {
-        if (inventory.isActionInProgress()) {
+    async function openSelectionModal(mode, record) {
+        const config = SELECTION_MODES[mode];
+        if (!config || inventory.isActionInProgress()) {
             return;
         }
 
         try {
             await inventory.runAction(async () => {
-                const data = await requestJson(
-                    `/api/inventario/beneficiamentos/${record.id}/misturar-material`,
-                );
+                const data = await requestJson(config.optionsUrl(record));
 
-                mix.record = record;
-                mix.suppliers = Array.isArray(data.suppliers) ? data.suppliers : [];
-                mix.items = Array.isArray(data.items) ? data.items : [];
+                selection.mode = mode;
+                selection.record = record;
+                selection.suppliers = Array.isArray(data.suppliers) ? data.suppliers : [];
+                selection.items = Array.isArray(data.items) ? data.items : [];
 
-                const currentSupplier = mix.suppliers.find(
+                const currentSupplier = selection.suppliers.find(
                     (supplier) => supplier.id === data.current_supplier_id,
                 );
 
-                if (elements.mixInfo) {
-                    elements.mixInfo.textContent =
-                        `Picking ${record.reference}. Escolha o fornecedor e os itens que serão misturados no mesmo lote.`;
+                if (elements.selectionKicker) {
+                    elements.selectionKicker.textContent = config.kicker;
+                }
+                if (elements.selectionTitle) {
+                    elements.selectionTitle.textContent = config.title;
+                }
+                if (elements.selectionInfo) {
+                    elements.selectionInfo.textContent = config.info(record);
+                }
+                if (elements.selectionItemsLabel) {
+                    elements.selectionItemsLabel.textContent = config.itemsLabel;
+                }
+                if (elements.selectionSupplierEmpty) {
+                    elements.selectionSupplierEmpty.textContent = config.emptySuppliers;
+                }
+                if (elements.selectionSubmit) {
+                    elements.selectionSubmit.textContent = config.submitLabel;
                 }
 
-                selectMixSupplier(currentSupplier ? currentSupplier.id : null);
-                renderMixSuppliers();
+                selectSelectionSupplier(currentSupplier ? currentSupplier.id : null);
+                renderSelectionSuppliers();
 
-                window.AppUI.openModal("mixMaterialModal");
+                window.AppUI.openModal("supplierItemsModal");
             });
         } catch (error) {
-            console.error("Erro ao abrir o misturar material:", error);
-            inventory.showToast(error.message || "Não foi possível carregar os itens para misturar.", "!");
+            console.error("Erro ao carregar os itens do beneficiamento:", error);
+            inventory.showToast(error.message || "Não foi possível carregar os itens do beneficiamento.", "!");
         }
     }
 
-    async function submitMixMaterial(event) {
+    async function submitSelection(event) {
         event.preventDefault();
 
-        if (inventory.isActionInProgress() || !mix.supplierId || mix.selectedIds.size === 0) {
+        const config = SELECTION_MODES[selection.mode];
+        if (!config || inventory.isActionInProgress() || !selection.supplierId || selection.selectedIds.size === 0) {
             return;
         }
 
         try {
             await inventory.runAction(async () => {
-                const data = await requestJson(
-                    "/api/inventario/beneficiamentos/misturar-material",
-                    {
-                        method: "POST",
-                        body: JSON.stringify({
-                            fornecedor_id: mix.supplierId,
-                            beneficiamento_ids: [...mix.selectedIds],
-                        }),
-                    },
-                );
+                const data = await requestJson(config.submitUrl, {
+                    method: "POST",
+                    body: JSON.stringify({
+                        fornecedor_id: selection.supplierId,
+                        beneficiamento_ids: [...selection.selectedIds],
+                    }),
+                });
 
-                window.AppUI.closeModal("mixMaterialModal");
+                window.AppUI.closeModal("supplierItemsModal");
                 await reloadAfterAction();
-                inventory.showToast(`LOTE ${data.batch_name || ""} CRIADO COM SUCESSO`.replace(/\s+/g, " "));
+                inventory.showToast(config.successMessage(data).replace(/\s+/g, " "));
             });
         } catch (error) {
-            console.error("Erro ao misturar material:", error);
-            inventory.showToast(error.message || "Não foi possível misturar o material.", "!");
+            console.error(`Erro no modal "${config.kicker}":`, error);
+            inventory.showToast(error.message || config.errorMessage, "!");
         }
     }
 
-    elements.mixForm?.addEventListener("submit", submitMixMaterial);
+    elements.selectionForm?.addEventListener("submit", submitSelection);
 
     /* =========================================================
        INICIALIZAÇÃO

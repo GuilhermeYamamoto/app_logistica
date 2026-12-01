@@ -216,34 +216,76 @@
         </div>
     </div>
 
-    <!-- MISTURAR MATERIAL (batch.wizard) -->
-    <div id="mixMaterialModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="mixMaterialTitle">
-        <div class="modal mix-material-modal">
+    <!-- IMPRESSÃO: etiqueta do pacote (IoT) e/ou PDF do relatório -->
+    <div id="printOptionsModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="printOptionsTitle">
+        <div class="modal beneficiamento-form-modal">
             <div class="modal-header">
                 <div>
-                    <span class="modal-kicker">MISTURAR MATERIAL</span>
-                    <h2 id="mixMaterialTitle">CRIAR LOTE MISTURADO</h2>
-                    <p id="mixMaterialInfo">Escolha o fornecedor e os itens que serão misturados.</p>
+                    <span class="modal-kicker">IMPRESSÃO</span>
+                    <h2 id="printOptionsTitle">IMPRIMIR ETIQUETA</h2>
+                    <p id="printOptionsInfo">-</p>
                 </div>
-                <button class="close-modal" type="button" data-close="mixMaterialModal" aria-label="Fechar">×</button>
+                <button class="close-modal" type="button" data-close="printOptionsModal" aria-label="Fechar">×</button>
             </div>
 
-            <form id="mixMaterialForm" class="mix-material-form">
+            <form id="printOptionsForm" class="beneficiamento-modal-form" novalidate>
                 <div class="form-group">
-                    <label>Fornecedor</label>
-                    <div id="mixSupplierList" class="mix-option-list" role="radiogroup" aria-label="Fornecedor"></div>
-                    <p id="mixSupplierEmpty" class="mix-empty hidden">Nenhum fornecedor com itens na Montagem de Carga.</p>
-                </div>
-
-                <div class="form-group">
-                    <label>Itens a misturar <span id="mixItemsCounter" class="mix-counter">(0 selecionados)</span></label>
-                    <div id="mixItemList" class="mix-option-list" aria-label="Itens a misturar"></div>
-                    <p id="mixItemsEmpty" class="mix-empty">Selecione um fornecedor para ver os itens.</p>
+                    <label>Selecione o que deseja fazer</label>
+                    <div class="mix-option-list">
+                        <label class="radio-option mix-option">
+                            <input id="printOptionReport" type="checkbox" name="printOption" value="relatorio">
+                            <span class="mix-option-text">
+                                <strong>BAIXAR PDF DO RELATÓRIO</strong>
+                                <small id="printOptionReportHint">Download do relatório de subcontratação</small>
+                            </span>
+                        </label>
+                        <label class="radio-option mix-option">
+                            <input id="printOptionLabel" type="checkbox" name="printOption" value="etiqueta">
+                            <span class="mix-option-text">
+                                <strong>IMPRIMIR ETIQUETA</strong>
+                                <small>Etiqueta do pacote, enviada para a impressora</small>
+                            </span>
+                        </label>
+                    </div>
                 </div>
 
                 <div class="modal-footer">
-                    <button type="button" class="secondary-button" data-close="mixMaterialModal">CANCELAR</button>
-                    <button id="mixMaterialSubmit" type="submit" class="primary-button" disabled>CONCLUÍDO</button>
+                    <button type="button" class="secondary-button" data-close="printOptionsModal">CANCELAR</button>
+                    <button id="printOptionsSubmit" type="submit" class="primary-button">CONFIRMAR</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- FORNECEDOR + ITENS: Misturar Material (batch.wizard) e Gerar Relatório (beneficiamento.wizard).
+         Os textos de cada modo são definidos no beneficiamento.js. -->
+    <div id="supplierItemsModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="supplierItemsTitle">
+        <div class="modal mix-material-modal">
+            <div class="modal-header">
+                <div>
+                    <span id="supplierItemsKicker" class="modal-kicker">-</span>
+                    <h2 id="supplierItemsTitle">-</h2>
+                    <p id="supplierItemsInfo">-</p>
+                </div>
+                <button class="close-modal" type="button" data-close="supplierItemsModal" aria-label="Fechar">×</button>
+            </div>
+
+            <form id="supplierItemsForm" class="mix-material-form">
+                <div class="form-group">
+                    <label>Fornecedor</label>
+                    <div id="supplierItemsSupplierList" class="mix-option-list" role="radiogroup" aria-label="Fornecedor"></div>
+                    <p id="supplierItemsSupplierEmpty" class="mix-empty hidden">-</p>
+                </div>
+
+                <div class="form-group">
+                    <label><span id="supplierItemsItemsLabel">Itens</span> <span id="supplierItemsCounter" class="mix-counter">(0 selecionados)</span></label>
+                    <div id="supplierItemsItemList" class="mix-option-list" aria-label="Itens"></div>
+                    <p id="supplierItemsItemsEmpty" class="mix-empty">Selecione um fornecedor para ver os itens.</p>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="secondary-button" data-close="supplierItemsModal">CANCELAR</button>
+                    <button id="supplierItemsSubmit" type="submit" class="primary-button" disabled>-</button>
                 </div>
             </form>
         </div>

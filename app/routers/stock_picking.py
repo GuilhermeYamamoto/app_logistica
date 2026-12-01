@@ -4,7 +4,7 @@ import xmlrpc.client
 from typing import Any, Dict
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status, Body
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.templating import Jinja2Templates
 
 from app.config import settings, static_asset_version
@@ -715,12 +715,8 @@ def list_beneficiamento_mix_options(beneficiamento_id: int, client: OdooClient =
     return InventoryBeneficiamentoService.list_mix_options(client, beneficiamento_id)
 
 
-@router.post("/api/inventario/beneficiamentos/misturar-material")
-def mix_beneficiamento_material(data: Dict[str, Any] = Body(...), client: OdooClient = Depends(get_odoo_client)):
-    """
-    Botão "Concluído" do modal "Misturar Material": cria o batch.wizard com o
-    fornecedor e os itens escolhidos e executa action_create_batch.
-    """
+def parse_supplier_selection(data: Dict[str, Any], items_detail: str) -> tuple[int, list[int]]:
+    """Valida o fornecedor e os itens escolhidos nos modais do beneficiamento."""
     try:
         supplier_id = int(data.get("fornecedor_id"))
     except (TypeError, ValueError):
@@ -728,12 +724,69 @@ def mix_beneficiamento_material(data: Dict[str, Any] = Body(...), client: OdooCl
     if supplier_id <= 0:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Selecione o fornecedor.")
 
-    beneficiamento_ids = parse_positive_ids(
-        data.get("beneficiamento_ids"),
-        "Selecione ao menos um item para misturar.",
+    return supplier_id, parse_positive_ids(data.get("beneficiamento_ids"), items_detail)
+
+
+@router.post("/api/inventario/beneficiamentos/misturar-material")
+def mix_beneficiamento_material(data: Dict[str, Any] = Body(...), client: OdooClient = Depends(get_odoo_client)):
+    """
+    Botão "Concluído" do modal "Misturar Material": cria o batch.wizard com o
+    fornecedor e os itens escolhidos e executa action_create_batch.
+    """
+    supplier_id, beneficiamento_ids = parse_supplier_selection(data, "Selecione ao menos um item para misturar.")
+    return InventoryBeneficiamentoService.mix_material(client, supplier_id, beneficiamento_ids)
+
+
+@router.get("/api/inventario/beneficiamentos/{beneficiamento_id}/gerar-relatorio")
+def list_beneficiamento_report_options(beneficiamento_id: int, client: OdooClient = Depends(get_odoo_client)):
+    """
+    Fornecedores e itens (com lote) disponíveis no modal "Gerar Relatório".
+    """
+    return InventoryBeneficiamentoService.list_report_options(client, beneficiamento_id)
+
+
+@router.post("/api/inventario/beneficiamentos/gerar-relatorio")
+def generate_beneficiamento_report(data: Dict[str, Any] = Body(...), client: OdooClient = Depends(get_odoo_client)):
+    """
+    Botão "Gerar Relatório" do modal: cria o beneficiamento.wizard e executa
+    action_gerar_subcontratado_consolidado.
+    """
+    supplier_id, beneficiamento_ids = parse_supplier_selection(data, "Selecione ao menos um item para o relatório.")
+    return InventoryBeneficiamentoService.generate_report(client, supplier_id, beneficiamento_ids)
+
+
+@router.get("/api/inventario/beneficiamentos/{beneficiamento_id}/relatorio-pdf")
+def download_beneficiamento_report_pdf(beneficiamento_id: int, client: OdooClient = Depends(get_odoo_client)):
+    """
+    Opção "Baixar PDF do relatório": devolve o PDF do subcontratado.consolidado
+    do beneficiamento como download.
+    """
+    pdf, filename = InventoryBeneficiamentoService.download_report_pdf(client, beneficiamento_id)
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+        },
     )
 
-    return InventoryBeneficiamentoService.mix_material(client, supplier_id, beneficiamento_ids)
+
+@router.post("/api/inventario/beneficiamentos/{beneficiamento_id}/corrigir-peso")
+def request_beneficiamento_weight_correction(beneficiamento_id: int, client: OdooClient = Depends(get_odoo_client)):
+    """
+    Botão "Solicitar Correção de Peso": mesmo fluxo da separação, aplicado
+    ao picking de origem do beneficiamento.
+    """
+    return InventoryBeneficiamentoService.request_weight_correction(client, beneficiamento_id)
+
+
+@router.post("/api/inventario/beneficiamentos/{beneficiamento_id}/concluir")
+def conclude_beneficiamento(beneficiamento_id: int, client: OdooClient = Depends(get_odoo_client)):
+    """
+    Botão "Concluir": executa beneficiamento.action_validate (botão "Validar" do Odoo).
+    """
+    return InventoryBeneficiamentoService.conclude(client, beneficiamento_id)
 
 
 def parse_number(value: Any, detail: str, *, minimum: float = 0, allow_minimum: bool = False) -> float:
