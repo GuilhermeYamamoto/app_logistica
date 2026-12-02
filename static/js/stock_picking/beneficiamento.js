@@ -535,7 +535,7 @@
     function closeDetail({ updateUrl = true, replace = false } = {}) {
         detail.recordId = null;
         detail.mode = null;
-        elements.detailCard?.querySelectorAll(".print-action").forEach(stopPrintButtonAttention);
+        elements.detailCard?.querySelectorAll("[data-print-button-shake-timer]").forEach(stopPrintButtonAttention);
 
         if (updateUrl) {
             setDetailUrl(null, { replace });
@@ -610,15 +610,17 @@
             return [createQualityAlertAction(record, true)];
         }
 
-        return [
-            createQualityAlertAction(record, false),
-            createDetailAction({
-                label: "SOLICITAR CORREÇÃO DE PESO",
-                icon: "tool",
-                className: "correction-action",
-                onClick: () => requestWeightCorrection(record),
-            }),
-        ];
+        const correctionButton = createDetailAction({
+            label: "SOLICITAR CORREÇÃO DE PESO",
+            icon: "tool",
+            className: "correction-action",
+            onClick: () => requestWeightCorrection(record),
+        });
+
+        // Mesmo balanço do IMPRIMIR ETIQUETA: a correção é o próximo passo.
+        startPrintButtonAttention(correctionButton);
+
+        return [createQualityAlertAction(record, false), correctionButton];
     }
 
     // Fases do picking (na ordem do processo no Odoo):
@@ -634,8 +636,8 @@
             return;
         }
 
-        // O balanço do botão de etiqueta usa um intervalo; encerra antes de trocar os botões.
-        container.querySelectorAll(".print-action").forEach(stopPrintButtonAttention);
+        // O balanço (etiqueta e correção de peso) usa um intervalo; encerra antes de trocar os botões.
+        container.querySelectorAll("[data-print-button-shake-timer]").forEach(stopPrintButtonAttention);
 
         const setActions = (actions, modifier = "") => {
             container.className = `beneficiamento-detail-actions${modifier ? ` beneficiamento-detail-actions--${modifier}` : ""}`;
@@ -770,12 +772,21 @@
             actions.push(...createQualityActions(record));
         }
 
+        // Com divergência de peso o lote fica travado (no Odoo o action_create_batch
+        // também recusa): primeiro é preciso solicitar a correção do peso.
+        const weightDivergence = Boolean(record.divergencia_peso_picking);
+        const lockHint = weightDivergence
+            ? (record.correctionRequested ? "Aguardando a correção do peso" : "Solicite a correção do peso primeiro")
+            : null;
+
         actions.push(detail.mode === "lote"
             ? createDetailAction({
                 label: "CRIAR LOTE",
                 icon: "package",
                 className: "validation-action",
                 wide: true,
+                disabled: weightDivergence,
+                hint: lockHint,
                 onClick: () => createBatch(record),
             })
             : createDetailAction({
@@ -783,6 +794,8 @@
                 icon: "layers",
                 className: "validation-action",
                 wide: true,
+                disabled: weightDivergence,
+                hint: lockHint,
                 onClick: () => openSelectionModal("misturar", record),
             }));
 
