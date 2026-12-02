@@ -18,6 +18,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import HTTPException, status
 
+from app.config import settings
 from app.core.auth import OdooClient
 from app.services.inventory_service import InventoryService
 
@@ -72,6 +73,7 @@ class InventoryBeneficiamentoService(InventoryService):
         "peso",
         "report_id",
         "divergencia_peso_picking",
+        "invoice_id",
     ]
 
     @staticmethod
@@ -190,6 +192,9 @@ class InventoryBeneficiamentoService(InventoryService):
                 "report_name": report_name,
                 "divergencia_peso_picking": bool(beneficiamento.get("divergencia_peso_picking")),
                 "correctionRequested": picking_id in correction_picking_ids,
+                "invoiceId": many2one(beneficiamento.get("invoice_id"))[0],
+                "invoiceName": many2one(beneficiamento.get("invoice_id"))[1],
+                "odooUrl": InventoryBeneficiamentoService.odoo_record_url(beneficiamento["id"]),
                 # O kanban não tem conclusão: o registro só muda de coluna.
                 "validated": False,
             })
@@ -962,4 +967,107 @@ class InventoryBeneficiamentoService(InventoryService):
             "beneficiamento_id": beneficiamento_id,
             "picking_id": picking_id,
             "ticket_id": result.get("ticket_id") if isinstance(result, dict) else None,
+        }
+
+    ####################################
+    #  LINK DO BENEFICIAMENTO NO ODOO
+    ####################################
+    #
+    #  Mesmo link do formulário do beneficiamento no Odoo (menu, ação e
+    #  empresas), apontando para o registro aberto no app e para o Odoo
+    #  configurado no ambiente (settings.ODOO_URL).
+    #
+    ####################################
+    ODOO_FORM_MENU_ID = 274
+    ODOO_FORM_ACTION_ID = 1999
+    ODOO_FORM_COMPANY_IDS = "1%2C6"
+
+    @staticmethod
+    def odoo_record_url(beneficiamento_id: int) -> str:
+        cls = InventoryBeneficiamentoService
+        return (
+            f"{settings.ODOO_URL.rstrip('/')}/web#id={beneficiamento_id}"
+            f"&menu_id={cls.ODOO_FORM_MENU_ID}&cids={cls.ODOO_FORM_COMPANY_IDS}"
+            f"&action={cls.ODOO_FORM_ACTION_ID}&model={cls.MODEL}&view_type=form"
+        )
+
+    ####################################
+    #  CRIAR RASCUNHO DA FATURA
+    ####################################
+    #
+    #  Depois de validado (Liberado Para Faturar), o picking de origem é
+    #  faturado pelo wizard stock.invoice.onshipping, como no Odoo:
+    #
+    #      ctx = {'active_ids': pickings.ids, 'active_model': 'stock.picking', ...}
+    #      wizard = env['stock.invoice.onshipping'].with_context(ctx).create({})
+    #      wizard.open_invoice()
+    #
+    #  O diário é obrigatório no wizard e não tem valor padrão: usa o diário
+    #  de faturamento do beneficiamento (INVOICE_JOURNAL_ID). O agrupamento
+    #  fica com o padrão do wizard; para fixá-lo, preencha INVOICE_GROUP.
+    #  O rascunho criado aparece no invoice_id do beneficiamento (relacionado
+    #  ao picking de origem).
+    #
+    ####################################
+    INVOICE_WIZARD_MODEL = "stock.invoice.onshipping"
+    INVOICE_JOURNAL_ID: Optional[int] = 71  # Diário de faturamento do beneficiamento
+    INVOICE_GROUP: Optional[str] = None
+
+    @staticmethod
+    def create_invoice_draft(client: OdooClient, beneficiamento_id: int) -> Dict[str, Any]:
+        cls = InventoryBeneficiamentoService
+        default_message = "Não foi possível criar o rascunho da fatura no Odoo."
+
+        record = cls._read_one(client, beneficiamento_id, ["stage_id", "picking_origem_id", "invoice_id"], default_message)
+        stage_id = cls._many2one(record.get("stage_id"))[0]
+        picking_id = cls._many2one(record.get("picking_origem_id"))[0]
+        invoice_id, invoice_name = cls._many2one(record.get("invoice_id"))
+
+        if stage_id != cls.RELEASED_STAGE_ID:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="O rascunho da fatura só pode ser criado em Liberado Para Faturar.")
+        if not picking_id:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Este beneficiamento não possui picking de origem.")
+        if invoice_id:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"O rascunho da fatura já foi criado ({invoice_name or invoice_id}).")
+
+        context: Dict[str, Any] = {
+            "active_ids": [picking_id],
+            "active_id": picking_id,
+            "active_model": "stock.picking",
+        }
+        if cls.INVOICE_JOURNAL_ID:
+            context["default_journal_id"] = cls.INVOICE_JOURNAL_ID
+        if cls.INVOICE_GROUP:
+            context["default_group"] = cls.INVOICE_GROUP
+
+        try:
+            wizard_id = client.execute(cls.INVOICE_WIZARD_MODEL, "create", [{}], context=context)
+            if isinstance(wizard_id, (list, tuple)):
+                wizard_id = wizard_id[0] if wizard_id else None
+            if not wizard_id:
+                raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="O Odoo não conseguiu abrir o wizard de faturamento.")
+
+            try:
+                client.execute(cls.INVOICE_WIZARD_MODEL, "open_invoice", [wizard_id], context=context)
+            except xmlrpc.client.Fault as error:
+                # A ação pode executar e só falhar ao serializar o retorno.
+                if "cannot marshal" not in str(error.faultString or ""):
+                    raise
+        except HTTPException:
+            raise
+        except xmlrpc.client.Fault as error:
+            raise cls._odoo_error(error, default_message) from error
+        except (OSError, xmlrpc.client.Error) as error:
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=default_message) from error
+
+        record = cls._read_one(client, beneficiamento_id, ["invoice_id"], default_message)
+        invoice_id, invoice_name = cls._many2one(record.get("invoice_id"))
+
+        return {
+            "success": True,
+            "beneficiamento_id": beneficiamento_id,
+            "picking_id": picking_id,
+            "invoice_id": invoice_id,
+            "invoice_name": invoice_name,
+            "odoo_url": cls.odoo_record_url(beneficiamento_id),
         }

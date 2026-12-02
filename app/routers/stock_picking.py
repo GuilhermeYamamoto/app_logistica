@@ -781,6 +781,15 @@ def request_beneficiamento_weight_correction(beneficiamento_id: int, client: Odo
     return InventoryBeneficiamentoService.request_weight_correction(client, beneficiamento_id)
 
 
+@router.post("/api/inventario/beneficiamentos/{beneficiamento_id}/rascunho-fatura")
+def create_beneficiamento_invoice_draft(beneficiamento_id: int, client: OdooClient = Depends(get_odoo_client)):
+    """
+    Botão "Criar Rascunho da Fatura": fatura o picking de origem pelo
+    wizard stock.invoice.onshipping (open_invoice).
+    """
+    return InventoryBeneficiamentoService.create_invoice_draft(client, beneficiamento_id)
+
+
 @router.post("/api/inventario/beneficiamentos/{beneficiamento_id}/concluir")
 def conclude_beneficiamento(beneficiamento_id: int, client: OdooClient = Depends(get_odoo_client)):
     """

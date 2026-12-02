@@ -216,6 +216,23 @@
         </div>
     </div>
 
+    <!-- RASCUNHO DA FATURA CRIADO: o processo continua no Odoo -->
+    <div id="invoiceDraftModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="invoiceDraftTitle">
+        <div class="modal action-modal">
+            <div class="action-icon validation-icon">
+                <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16 9.5"/></svg>
+            </div>
+            <span class="modal-kicker">FATURAMENTO</span>
+            <h2 id="invoiceDraftTitle">RASCUNHO DA FATURA CRIADO</h2>
+            <p id="invoiceDraftText">O rascunho da fatura foi criado. Agora você pode continuar o processo no Odoo pelo link abaixo.</p>
+            <a id="invoiceDraftLink" class="beneficiamento-odoo-link" href="#" target="_blank" rel="noopener noreferrer">-</a>
+            <div class="modal-footer">
+                <button type="button" class="secondary-button" data-close="invoiceDraftModal">FECHAR</button>
+                <a id="invoiceDraftOpen" class="primary-button beneficiamento-odoo-button" href="#" target="_blank" rel="noopener noreferrer">ABRIR NO ODOO</a>
+            </div>
+        </div>
+    </div>
+
     <!-- IMPRESSÃO: etiqueta do pacote (IoT) e/ou PDF do relatório -->
     <div id="printOptionsModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="printOptionsTitle">
         <div class="modal beneficiamento-form-modal">

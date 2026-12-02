@@ -644,17 +644,26 @@
             container.replaceChildren(...actions);
         };
 
-        // 4. Concluído no Odoo.
+        // 4. Liberado Para Faturar: só resta criar o rascunho da fatura. Depois
+        // de criado, o processo continua no Odoo (o botão reabre o link).
         if (Number(record.stageId) === RELEASED_STAGE_ID) {
             setActions([
-                createDetailAction({
-                    label: "BENEFICIAMENTO CONCLUÍDO",
-                    icon: "circleCheck",
-                    className: "validation-action",
-                    wide: true,
-                    disabled: true,
-                    hint: record.report_name ? `Relatório ${record.report_name}` : null,
-                }),
+                record.invoiceId
+                    ? createDetailAction({
+                        label: "CONTINUAR NO ODOO",
+                        icon: "circleCheck",
+                        className: "validation-action",
+                        wide: true,
+                        hint: `Rascunho da fatura criado${record.invoiceName ? ` • ${record.invoiceName}` : ""}`,
+                        onClick: () => openInvoiceDraftModal(record.odooUrl),
+                    })
+                    : createDetailAction({
+                        label: "CRIAR RASCUNHO DA FATURA",
+                        icon: "report",
+                        className: "validation-action",
+                        wide: true,
+                        onClick: () => createInvoiceDraft(record),
+                    }),
             ]);
             return;
         }
@@ -1325,6 +1334,60 @@
         } catch (error) {
             console.error("Erro ao solicitar correcao de peso:", error);
             inventory.showToast(error.message || "Não foi possível solicitar a correção do peso do produto.", "!");
+        }
+    }
+
+    /* =========================================================
+       RASCUNHO DA FATURA
+       Fatura o picking de origem pelo wizard stock.invoice.onshipping
+       e mostra o link do beneficiamento no Odoo para continuar.
+    ========================================================= */
+
+    function openInvoiceDraftModal(odooUrl) {
+        const link = document.getElementById("invoiceDraftLink");
+        const openButton = document.getElementById("invoiceDraftOpen");
+
+        if (link) {
+            link.href = odooUrl || "#";
+            link.textContent = odooUrl || "-";
+        }
+        if (openButton) {
+            openButton.href = odooUrl || "#";
+        }
+
+        window.AppUI.openModal("invoiceDraftModal");
+    }
+
+    async function createInvoiceDraft(record) {
+        if (inventory.isActionInProgress()) {
+            return;
+        }
+
+        const confirmed = await window.AppUI.confirmAction({
+            kicker: "FATURAMENTO",
+            title: "CRIAR RASCUNHO DA FATURA",
+            text: `Deseja criar o rascunho da fatura do picking ${record.pickingName || record.reference}?`,
+            confirmLabel: "CRIAR RASCUNHO",
+        });
+
+        if (!confirmed) {
+            return;
+        }
+
+        try {
+            await inventory.runAction(async () => {
+                const data = await requestJson(
+                    `/api/inventario/beneficiamentos/${record.id}/rascunho-fatura`,
+                    { method: "POST", body: "{}" },
+                );
+
+                await reloadAfterAction();
+                inventory.showToast("RASCUNHO DA FATURA CRIADO COM SUCESSO");
+                openInvoiceDraftModal(data.odoo_url || record.odooUrl);
+            });
+        } catch (error) {
+            console.error("Erro ao criar o rascunho da fatura:", error);
+            inventory.showToast(error.message || "Não foi possível criar o rascunho da fatura.", "!");
         }
     }
 

@@ -937,3 +937,43 @@ html[data-theme="dark"] .mix-material-modal {
         animation: none;
     }
 }
+
+
+/* =========================================================
+   RASCUNHO DA FATURA — MODAL COM O LINK DO ODOO
+========================================================= */
+
+.action-modal .action-icon .ui-icon {
+    width: 40px;
+    height: 40px;
+}
+
+.beneficiamento-odoo-link {
+    display: block;
+    margin: 14px 30px 0;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface-secondary);
+    color: var(--blue);
+    font-size: 13px;
+    font-weight: 700;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+html[data-theme="dark"] .beneficiamento-odoo-link {
+    color: #c4b5fd;
+}
+
+/* Link com o visual do botão principal dos modais. Como é um <a>, não pega
+   o "flex: 1" de ".modal-footer button": divide a linha igual ao FECHAR. */
+.modal-footer .beneficiamento-odoo-button {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    padding: 0 28px;
+    text-decoration: none;
+    white-space: nowrap;
+}
