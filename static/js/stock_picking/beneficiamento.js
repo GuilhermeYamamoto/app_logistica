@@ -16,8 +16,11 @@
     // Parâmetro da URL com o beneficiamento aberto (permite voltar pelo navegador).
     const DETAIL_PARAM = "beneficiamento";
 
-    // stage_id da Montagem de Carga: único estágio em que o Odoo exibe o alerta de qualidade.
-    const QUALITY_ALERT_STAGE_ID = 2;
+    // stage_id da Montagem de Carga.
+    const MONTAGEM_CARGA_STAGE_ID = 2;
+
+    // Único estágio em que o Odoo exibe o alerta de qualidade (Montagem de Carga).
+    const QUALITY_ALERT_STAGE_ID = MONTAGEM_CARGA_STAGE_ID;
 
     // stage_id de "Liberado Para Faturar": o beneficiamento já foi concluído (validado).
     const RELEASED_STAGE_ID = 3;
@@ -313,6 +316,161 @@
     }
 
     /* =========================================================
+       ABAS DO PICKING (Consultar Beneficiamento + Follow-Up)
+       Mesmas abas das outras etapas, no topo do card. O backend é o
+       mesmo: as duas usam o picking de origem (stock.picking).
+    ========================================================= */
+
+    // Registro no formato que o chat do base.js espera (id = stock.picking).
+    // Com pedido de venda, a aba abre o follow-up do pedido; sem, o chatter.
+    function toPickingChatRecord(record) {
+        return {
+            id: record.picking_id,
+            pv: record.pickingName || record.reference,
+            reference: record.pickingName || record.reference,
+            product: record.productSend || "",
+            pedido_venda_id: record.saleOrderId || null,
+            pedido_venda_name: record.saleOrderName || null,
+        };
+    }
+
+    function createPickingTab({ className, icon, label, ariaLabel, onClick }) {
+        const tab = createElement("button", className);
+        tab.type = "button";
+        tab.title = ariaLabel;
+        tab.setAttribute("aria-label", ariaLabel);
+        tab.innerHTML = `${iconSvg(icon, "action-icon-small")}<span class="chat-tab-label">${label}</span>`;
+        tab.addEventListener("click", (event) => {
+            // No kanban o card inteiro abre o picking: a aba não deve abrir junto.
+            event.stopPropagation();
+            onClick();
+        });
+        tab.addEventListener("keydown", (event) => event.stopPropagation());
+        return tab;
+    }
+
+    // "compact": no card estreito do kanban o rótulo da consulta é abreviado.
+    function createPickingTabs(record, { compact = false } = {}) {
+        const tabs = createElement("div", "card-tabs");
+
+        if (!record.picking_id) {
+            return tabs;
+        }
+
+        // Consultar Beneficiamento à esquerda do Follow-Up, como no recebimento
+        // qualidade. Só a partir da Montagem de Carga (stage_id 2).
+        if (Number(record.stageId) >= MONTAGEM_CARGA_STAGE_ID) {
+            tabs.append(createPickingTab({
+                className: "chat-tab beneficiamento-tab",
+                icon: "screw",
+                label: compact ? "Consultar" : "Consultar Beneficiamento",
+                ariaLabel: "Consultar beneficiamento do registro",
+                onClick: () => openConsultBeneficiamentoModal(record),
+            }));
+        }
+
+        tabs.append(
+            createPickingTab({
+                className: "chat-tab",
+                icon: "chat",
+                label: "Follow-Up",
+                ariaLabel: "Abrir chat do registro",
+                onClick: () => inventory.openChat(toPickingChatRecord(record)),
+            }),
+        );
+
+        return tabs;
+    }
+
+    /* =========================================================
+       MODAL CONSULTAR BENEFICIAMENTO
+       Mesmo modal do recebimento qualidade (ação 1891 no picking).
+    ========================================================= */
+
+    function renderConsultMessage(text) {
+        const body = document.getElementById("beneficiamentoBody");
+        if (!body) {
+            return;
+        }
+        body.replaceChildren(createElement("div", "beneficiamento-message", text));
+    }
+
+    function renderConsultFields(fields) {
+        const body = document.getElementById("beneficiamentoBody");
+        if (!body) {
+            return;
+        }
+        if (!fields.length) {
+            renderConsultMessage("Nenhuma informação de beneficiamento para este registro.");
+            return;
+        }
+
+        // Cada campo vira um bloco; o texto é quebrado nas linhas originais do Odoo
+        // e as linhas "Rótulo: valor" viram pares. Tudo com textContent (sem HTML).
+        const sections = fields.map((field) => {
+            const section = createElement("div", "beneficiamento-section");
+
+            // O campo "message" não recebe título: o cabeçalho do modal já identifica a consulta.
+            if (field.name !== "message") {
+                section.append(createElement("span", "modal-kicker beneficiamento-section-title", field.label));
+            }
+
+            String(field.value ?? "")
+                .split(/\r?\n/)
+                .map((line) => line.trim())
+                .filter(Boolean)
+                .forEach((line) => {
+                    const pair = line.match(/^([^:]{2,80}):\s*(.+)$/);
+                    if (pair) {
+                        const row = createElement("div", "beneficiamento-row");
+                        row.append(
+                            createElement("span", "beneficiamento-row-label", pair[1].trim()),
+                            createElement("span", "beneficiamento-row-value", pair[2].trim()),
+                        );
+                        section.append(row);
+                    } else {
+                        section.append(createElement("p", "beneficiamento-text", line));
+                    }
+                });
+
+            return section;
+        });
+
+        body.replaceChildren(...sections);
+    }
+
+    async function openConsultBeneficiamentoModal(record) {
+        const info = document.getElementById("beneficiamentoInfo");
+        if (info) {
+            info.textContent = `${record.pickingName || record.reference || ""} • ${record.productSend || ""}`;
+        }
+        renderConsultMessage("Consultando beneficiamento...");
+        window.AppUI.openModal("beneficiamentoModal");
+
+        try {
+            const data = await requestJson(
+                `/api/inventario/pickings/${record.picking_id}/beneficiamento`,
+                { method: "POST" },
+            );
+
+            const title = document.getElementById("beneficiamentoTitle");
+            if (title && data?.action_name) {
+                title.textContent = String(data.action_name).toUpperCase();
+            }
+
+            const fields = Array.isArray(data?.fields) ? data.fields : [];
+            if (!fields.length && data?.message) {
+                renderConsultMessage(data.message);
+            } else {
+                renderConsultFields(fields);
+            }
+        } catch (error) {
+            console.error("Erro ao consultar beneficiamento:", error);
+            renderConsultMessage(error.message || "Não foi possível consultar o beneficiamento.");
+        }
+    }
+
+    /* =========================================================
        KANBAN
     ========================================================= */
 
@@ -369,7 +527,7 @@
             .filter(([, value]) => value)
             .forEach(([label, value]) => details.append(createInfo(label, value)));
 
-        card.append(header, createStatuses(record));
+        card.append(createPickingTabs(record, { compact: true }), header, createStatuses(record));
 
         if (products.childElementCount > 0) {
             card.append(products);
@@ -825,6 +983,10 @@
         // apagado e travado até o peso ser corrigido no Odoo).
         elements.detailCard.classList.toggle("correction-requested", Boolean(record.correctionRequested));
         window.AppTarja.set(elements.detailCard, record.correctionRequested ? "correction" : null);
+
+        // Abas no topo do card, como nas outras etapas.
+        elements.detailCard.querySelector(":scope > .card-tabs")?.remove();
+        elements.detailCard.prepend(createPickingTabs(record));
 
         setDetailText("reference", record.reference);
         setDetailText("deliveryDate", formatDate(record.deliveryDate));

@@ -130,14 +130,18 @@ class InventoryBeneficiamentoService(InventoryService):
                 for beneficiamento in beneficiamentos
                 if beneficiamento.get("picking_origem_id")
             })
+            # O pedido de venda do picking de origem decide se a aba Follow-Up
+            # abre o follow-up do pedido ou o chatter do picking (base.js).
             correction_picking_ids = set()
+            sale_order_by_picking: Dict[int, Any] = {}
             if picking_ids:
-                pickings = client.execute("stock.picking", "read", picking_ids, fields=["tag_ids"])
+                pickings = client.execute("stock.picking", "read", picking_ids, fields=["tag_ids", "pedido_venda_id"])
                 correction_picking_ids = {
                     picking["id"]
                     for picking in pickings
                     if InventoryBeneficiamentoService.WEIGHT_CORRECTION_TAG_ID in (picking.get("tag_ids") or [])
                 }
+                sale_order_by_picking = {picking["id"]: picking.get("pedido_venda_id") for picking in pickings}
         except (KeyError, OSError, xmlrpc.client.Error) as error:
             raise HTTPException(
                 status_code=status.HTTP_502_BAD_GATEWAY,
@@ -192,6 +196,8 @@ class InventoryBeneficiamentoService(InventoryService):
                 "report_name": report_name,
                 "divergencia_peso_picking": bool(beneficiamento.get("divergencia_peso_picking")),
                 "correctionRequested": picking_id in correction_picking_ids,
+                "saleOrderId": many2one(sale_order_by_picking.get(picking_id))[0],
+                "saleOrderName": many2one(sale_order_by_picking.get(picking_id))[1],
                 "invoiceId": many2one(beneficiamento.get("invoice_id"))[0],
                 "invoiceName": many2one(beneficiamento.get("invoice_id"))[1],
                 "odooUrl": InventoryBeneficiamentoService.odoo_record_url(beneficiamento["id"]),

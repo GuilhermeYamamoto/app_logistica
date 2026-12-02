@@ -216,6 +216,24 @@
         </div>
     </div>
 
+    <!-- CONSULTAR BENEFICIAMENTO (ação 1891 no picking de origem; mesmo modal do recebimento qualidade) -->
+    <div id="beneficiamentoModal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+        <div class="modal beneficiamento-modal">
+            <div class="modal-header">
+                <div>
+                    <span class="modal-kicker">BENEFICIAMENTO</span>
+                    <h2 id="beneficiamentoTitle">CONSULTE BENEFICIAMENTO</h2>
+                    <p id="beneficiamentoInfo">-</p>
+                </div>
+                <button class="close-modal" type="button" data-close="beneficiamentoModal">×</button>
+            </div>
+            <div id="beneficiamentoBody" class="beneficiamento-body"></div>
+            <div class="modal-footer">
+                <button class="secondary-button" type="button" data-close="beneficiamentoModal">FECHAR</button>
+            </div>
+        </div>
+    </div>
+
     <!-- RASCUNHO DA FATURA CRIADO: o processo continua no Odoo -->
     <div id="invoiceDraftModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="invoiceDraftTitle">
         <div class="modal action-modal">
