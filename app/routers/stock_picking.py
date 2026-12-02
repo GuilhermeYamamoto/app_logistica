@@ -4,13 +4,14 @@ import xmlrpc.client
 from typing import Any, Dict
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status, Body
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.templating import Jinja2Templates
 
 from app.config import settings, static_asset_version
 from app.core.auth import OdooClient, OdooCredentials
 from app.core.security import get_odoo_client, get_odoo_credentials
 from app.services.inventory_service import InventoryService
+from app.services.inventory_beneficiamento_service import InventoryBeneficiamentoService
 from app.services.followup_service import FollowupService
 from app.models.schemas import (
     BarcodeScan,
@@ -45,6 +46,27 @@ def get_stage(stage_key: str) -> Dict[str, Any]:
     if stage is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Etapa de inventário não disponível.")
     return stage
+
+
+# Etapas que não usam o InventoryService padrão (stock.picking).
+# O beneficiamento lê o modelo "beneficiamento" do Odoo.
+STAGE_SERVICES = {
+    "beneficiamento": InventoryBeneficiamentoService,
+}
+
+
+def list_stage_records(client: OdooClient, stage: Dict[str, Any]) -> Dict[str, Any]:
+    """Lista os registros da etapa usando o service correspondente a ela."""
+    service = STAGE_SERVICES.get(stage["key"], InventoryService)
+    records = service.list_stage_records(client, stage["picking_type_id"])
+    # A etapa de empacotamento também reúne os registros prontos para impressão.
+    if stage["key"] == "empacotamento":
+        ready_records = InventoryService.list_stage_records(
+            client,
+            InventoryService.READY_TO_PRINT_STAGE_ID,
+        )
+        records["records"].extend(ready_records["records"])
+    return records
 
 
 
@@ -92,13 +114,7 @@ async def stage_page(
     -> A página vem do services > inventory_service.py, em que o método get_inventory_stages() retorna as etapas disponíveis, sendo "template" a chave que define o template html.
     """
     stage = get_stage(stage_key)
-    records = InventoryService.list_stage_records(client, stage["picking_type_id"])
-    if stage_key == "empacotamento":
-        ready_records = InventoryService.list_stage_records(
-            client,
-            InventoryService.READY_TO_PRINT_STAGE_ID,
-        )
-        records["records"].extend(ready_records["records"])
+    records = list_stage_records(client, stage)
     return templates.TemplateResponse(request=request, name=stage["template"], context={"stage": stage, "records": records})
 
 # FILTROS DA BUSCA DO INVENTÁRIO
@@ -139,27 +155,17 @@ def buscar_registros_inventario(
             detail="Campo de busca inválido.",
         )
 
-    # Obtém os registros da etapa selecionada.
-    resultado = InventoryService.list_stage_records(
-        client,
-        stage["picking_type_id"],
-    )
-
-    # A etapa de empacotamento também reúne os registros
-    # que estão prontos para impressão.
-    if stage_key == "empacotamento":
-        registros_prontos = InventoryService.list_stage_records(
-            client,
-            InventoryService.READY_TO_PRINT_STAGE_ID,
-        )
-
-        resultado["records"].extend(
-            registros_prontos["records"]
-        )
+    # Obtém os registros da etapa selecionada (inclui os prontos
+    # para impressão no empacotamento).
+    resultado = list_stage_records(client, stage)
 
     def corresponde(registro):
         if campo == "nota_fiscal":
             valor = registro.get("nf_number")
+
+        elif campo == "fornecedor" and registro.get("supplier"):
+            # Beneficiamento: fornecedor da subcontratação.
+            valor = registro.get("supplier")
 
         elif campo == "fornecedor":
             # Exemplo: "PO2392 - BELENUS" -> "BELENUS"
@@ -677,6 +683,179 @@ def post_picking_beneficiamento(picking_id: int, client: OdooClient = Depends(ge
 
 
 ####################################
+#  ETAPA BENEFICIAMENTO (modelo beneficiamento)
+####################################
+
+def parse_positive_ids(values: Any, detail: str) -> list[int]:
+    """Converte a lista recebida em IDs inteiros positivos, sem repetição."""
+    if not isinstance(values, list) or not values:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=detail)
+    try:
+        ids = [int(value) for value in values]
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=detail)
+    if any(value <= 0 for value in ids):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=detail)
+    return list(dict.fromkeys(ids))
+
+
+@router.post("/api/inventario/beneficiamentos/{beneficiamento_id}/criar-lote")
+def create_beneficiamento_batch(beneficiamento_id: int, client: OdooClient = Depends(get_odoo_client)):
+    """
+    Botão "Criar Lote": executa beneficiamento.action_create_batch no registro.
+    """
+    return InventoryBeneficiamentoService.create_batch(client, beneficiamento_id)
+
+
+@router.get("/api/inventario/beneficiamentos/{beneficiamento_id}/misturar-material")
+def list_beneficiamento_mix_options(beneficiamento_id: int, client: OdooClient = Depends(get_odoo_client)):
+    """
+    Fornecedores e itens disponíveis no modal "Misturar Material".
+    """
+    return InventoryBeneficiamentoService.list_mix_options(client, beneficiamento_id)
+
+
+def parse_supplier_selection(data: Dict[str, Any], items_detail: str) -> tuple[int, list[int]]:
+    """Valida o fornecedor e os itens escolhidos nos modais do beneficiamento."""
+    try:
+        supplier_id = int(data.get("fornecedor_id"))
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Selecione o fornecedor.")
+    if supplier_id <= 0:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Selecione o fornecedor.")
+
+    return supplier_id, parse_positive_ids(data.get("beneficiamento_ids"), items_detail)
+
+
+@router.post("/api/inventario/beneficiamentos/misturar-material")
+def mix_beneficiamento_material(data: Dict[str, Any] = Body(...), client: OdooClient = Depends(get_odoo_client)):
+    """
+    Botão "Concluído" do modal "Misturar Material": cria o batch.wizard com o
+    fornecedor e os itens escolhidos e executa action_create_batch.
+    """
+    supplier_id, beneficiamento_ids = parse_supplier_selection(data, "Selecione ao menos um item para misturar.")
+    return InventoryBeneficiamentoService.mix_material(client, supplier_id, beneficiamento_ids)
+
+
+@router.get("/api/inventario/beneficiamentos/{beneficiamento_id}/gerar-relatorio")
+def list_beneficiamento_report_options(beneficiamento_id: int, client: OdooClient = Depends(get_odoo_client)):
+    """
+    Fornecedores e itens (com lote) disponíveis no modal "Gerar Relatório".
+    """
+    return InventoryBeneficiamentoService.list_report_options(client, beneficiamento_id)
+
+
+@router.post("/api/inventario/beneficiamentos/gerar-relatorio")
+def generate_beneficiamento_report(data: Dict[str, Any] = Body(...), client: OdooClient = Depends(get_odoo_client)):
+    """
+    Botão "Gerar Relatório" do modal: cria o beneficiamento.wizard e executa
+    action_gerar_subcontratado_consolidado.
+    """
+    supplier_id, beneficiamento_ids = parse_supplier_selection(data, "Selecione ao menos um item para o relatório.")
+    return InventoryBeneficiamentoService.generate_report(client, supplier_id, beneficiamento_ids)
+
+
+@router.get("/api/inventario/beneficiamentos/{beneficiamento_id}/relatorio-pdf")
+def download_beneficiamento_report_pdf(beneficiamento_id: int, client: OdooClient = Depends(get_odoo_client)):
+    """
+    Opção "Baixar PDF do relatório": devolve o PDF do subcontratado.consolidado
+    do beneficiamento como download.
+    """
+    pdf, filename = InventoryBeneficiamentoService.download_report_pdf(client, beneficiamento_id)
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@router.post("/api/inventario/beneficiamentos/{beneficiamento_id}/corrigir-peso")
+def request_beneficiamento_weight_correction(beneficiamento_id: int, client: OdooClient = Depends(get_odoo_client)):
+    """
+    Botão "Solicitar Correção de Peso": mesmo fluxo da separação, aplicado
+    ao picking de origem do beneficiamento.
+    """
+    return InventoryBeneficiamentoService.request_weight_correction(client, beneficiamento_id)
+
+
+@router.post("/api/inventario/beneficiamentos/{beneficiamento_id}/rascunho-fatura")
+def create_beneficiamento_invoice_draft(beneficiamento_id: int, client: OdooClient = Depends(get_odoo_client)):
+    """
+    Botão "Criar Rascunho da Fatura": fatura o picking de origem pelo
+    wizard stock.invoice.onshipping (open_invoice).
+    """
+    return InventoryBeneficiamentoService.create_invoice_draft(client, beneficiamento_id)
+
+
+@router.post("/api/inventario/beneficiamentos/{beneficiamento_id}/concluir")
+def conclude_beneficiamento(beneficiamento_id: int, client: OdooClient = Depends(get_odoo_client)):
+    """
+    Botão "Concluir": executa beneficiamento.action_validate (botão "Validar" do Odoo).
+    """
+    return InventoryBeneficiamentoService.conclude(client, beneficiamento_id)
+
+
+def parse_number(value: Any, detail: str, *, minimum: float = 0, allow_minimum: bool = False) -> float:
+    """Converte o número recebido, exigindo valor acima (ou a partir) do mínimo."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=detail)
+    if number != number or number < minimum or (number == minimum and not allow_minimum):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=detail)
+    return number
+
+
+@router.post("/api/inventario/beneficiamentos/{beneficiamento_id}/peso")
+def add_beneficiamento_weight(beneficiamento_id: int, data: Dict[str, Any] = Body(...), client: OdooClient = Depends(get_odoo_client)):
+    """
+    Botão "Adicionar Peso": grava o peso e a quantidade concluída.
+    O Odoo move o registro para a Montagem de Carga.
+    """
+    weight = parse_number(data.get("peso"), "Informe um peso maior que zero.")
+
+    done_quantity = data.get("qtd_concluida")
+    if done_quantity not in (None, ""):
+        done_quantity = parse_number(done_quantity, "Informe uma quantidade concluída válida.", allow_minimum=True)
+    else:
+        done_quantity = None
+
+    return InventoryBeneficiamentoService.add_weight(client, beneficiamento_id, weight, done_quantity)
+
+
+@router.post("/api/inventario/beneficiamentos/{beneficiamento_id}/volumes")
+def add_beneficiamento_volumes(beneficiamento_id: int, data: Dict[str, Any] = Body(...), client: OdooClient = Depends(get_odoo_client)):
+    """
+    Botão "Adicionar Volume": grava a quantidade de volumes.
+    """
+    volumes = parse_number(data.get("volumes"), "Informe uma quantidade de volumes maior que zero.")
+    if not volumes.is_integer():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="A quantidade de volumes deve ser um número inteiro.")
+
+    return InventoryBeneficiamentoService.add_volumes(client, beneficiamento_id, int(volumes))
+
+
+@router.post("/api/inventario/beneficiamentos/{beneficiamento_id}/alerta-qualidade")
+def create_beneficiamento_quality_alert(beneficiamento_id: int, quality_alert_data: QualityAlert = Body(...), client: OdooClient = Depends(get_odoo_client)):
+    """
+    Botão "Alerta de Qualidade": cria o quality.alert com os valores padrão
+    de beneficiamento.action_quality_alert e os dados do modal.
+    """
+    return InventoryBeneficiamentoService.create_quality_alert(client, beneficiamento_id, quality_alert_data)
+
+
+@router.post("/api/inventario/beneficiamentos/{beneficiamento_id}/imprimir-etiqueta")
+def print_beneficiamento_label(beneficiamento_id: int, client: OdooClient = Depends(get_odoo_client)):
+    """
+    Botão "Imprimir Etiqueta": gera a etiqueta do batch para o IoT.
+    """
+    return InventoryBeneficiamentoService.print_label(client, beneficiamento_id)
+
+
+####################################
 #  FOLLOW-UP DO PEDIDO DE VENDA
 ####################################
 
@@ -716,13 +895,7 @@ async def refresh_pickings(stage_key: str,client: OdooClient = Depends(get_odoo_
     Utilizado pelo Pull to Refresh do frontend.
     """
     stage = get_stage(stage_key)
-    records = InventoryService.list_stage_records(client,stage["picking_type_id"],)
-    if stage_key == "empacotamento":
-        ready_records = InventoryService.list_stage_records(
-            client,
-            InventoryService.READY_TO_PRINT_STAGE_ID,
-        )
-        records["records"].extend(ready_records["records"])
+    records = list_stage_records(client, stage)
     return JSONResponse(
         content=records,
         headers={

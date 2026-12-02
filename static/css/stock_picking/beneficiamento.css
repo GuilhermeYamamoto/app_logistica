@@ -1,0 +1,1111 @@
+/* =========================================================
+   BENEFICIAMENTO — KANBAN
+   Reaproveita dashboard, cards e status do base.css; aqui ficam
+   apenas as colunas do kanban e o conteúdo compacto dos cards.
+========================================================= */
+
+/* Três caixas no dashboard (uma por etapa do kanban). */
+.beneficiamento-dashboard {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.beneficiamento-dashboard .dashboard-label {
+    padding: 0 10px;
+    text-align: center;
+}
+
+
+/* =========================================================
+   QUADRO
+========================================================= */
+
+.kanban-board {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+    gap: 16px;
+}
+
+.kanban-column {
+    --kanban-accent: var(--orange);
+    --kanban-gradient: var(--grad-orange);
+
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 14px;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface-secondary);
+    transition: box-shadow .2s ease, border-color .2s ease;
+}
+
+.kanban-column--progress {
+    --kanban-accent: var(--purple);
+    --kanban-gradient: var(--grad-violet);
+}
+
+.kanban-column--completed {
+    --kanban-accent: var(--green);
+    --kanban-gradient: var(--grad-green);
+}
+
+.kanban-column.is-active {
+    border-color: var(--kanban-accent);
+    box-shadow: var(--shadow);
+}
+
+.kanban-column-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: var(--kanban-gradient);
+    color: #ffffff;
+}
+
+.kanban-column-header h3 {
+    font-size: 14px;
+    font-weight: 900;
+    letter-spacing: .08em;
+}
+
+.kanban-column-count {
+    min-width: 32px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .22);
+    font-size: 14px;
+    font-weight: 900;
+    text-align: center;
+}
+
+.kanban-column-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.kanban-column-list:empty {
+    display: none;
+}
+
+.kanban-column-empty {
+    display: flex;
+    min-height: 120px;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 8px;
+    border: 2px dashed var(--border);
+    border-radius: 16px;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 600;
+    text-align: center;
+}
+
+.kanban-column-empty.hidden {
+    display: none;
+}
+
+.kanban-column-empty .ui-icon {
+    width: 28px;
+    height: 28px;
+    color: var(--kanban-accent);
+}
+
+
+/* =========================================================
+   CARDS
+========================================================= */
+
+.beneficiamento-card {
+    border-left-color: var(--orange);
+}
+
+.beneficiamento-card--progress {
+    border-left-color: var(--purple);
+}
+
+.beneficiamento-card--completed {
+    border-left-color: var(--green);
+}
+
+.beneficiamento-card .picking-identification strong {
+    font-size: 20px;
+    overflow-wrap: anywhere;
+}
+
+.beneficiamento-card-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.beneficiamento-card-date {
+    display: flex;
+    flex-shrink: 0;
+    flex-direction: column;
+    align-items: flex-end;
+    color: var(--text);
+}
+
+.beneficiamento-card-date small {
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.beneficiamento-card-date strong {
+    font-size: 15px;
+    font-weight: 900;
+}
+
+.beneficiamento-card-statuses {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.beneficiamento-status-alert {
+    background: #ffe4e9;
+    color: var(--red) !important;
+}
+
+.beneficiamento-card-products {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.beneficiamento-card-details {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 16px;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+}
+
+.beneficiamento-info {
+    min-width: 0;
+}
+
+.beneficiamento-info strong {
+    display: block;
+    margin-bottom: 3px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.beneficiamento-info span {
+    display: block;
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+
+/* =========================================================
+   RESPONSIVO
+   Abaixo de 1000px o kanban mostra uma coluna por vez,
+   escolhida pelas caixas do dashboard.
+========================================================= */
+
+@media (max-width: 1000px) {
+    .kanban-board {
+        grid-template-columns: 1fr;
+    }
+
+    .kanban-column {
+        display: none;
+    }
+
+    .kanban-column.is-active {
+        display: flex;
+    }
+}
+
+@media (max-width: 760px) {
+    .beneficiamento-dashboard {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .beneficiamento-dashboard .dashboard-card {
+        min-height: 90px;
+        border-radius: 18px;
+    }
+
+    .beneficiamento-dashboard .dashboard-label {
+        padding: 0 6px;
+        font-size: 11px;
+        letter-spacing: .06em;
+    }
+
+    .beneficiamento-dashboard .dashboard-card strong {
+        font-size: 28px;
+    }
+
+    .kanban-column {
+        padding: 10px;
+    }
+}
+
+@media (max-width: 480px) {
+    .beneficiamento-dashboard .dashboard-label {
+        padding: 0 4px;
+        font-size: 9px;
+        letter-spacing: .02em;
+        overflow-wrap: anywhere;
+    }
+
+    .beneficiamento-card-details {
+        grid-template-columns: 1fr;
+    }
+}
+
+
+/* =========================================================
+   CARD CLICÁVEL (abre o picking)
+========================================================= */
+
+.beneficiamento-card--clickable {
+    cursor: pointer;
+    transition: transform .15s ease, box-shadow .15s ease;
+}
+
+.beneficiamento-card--clickable:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 16px 34px rgba(76, 29, 149, .16);
+}
+
+.beneficiamento-card--clickable:active {
+    transform: scale(.99);
+}
+
+.beneficiamento-card--clickable:focus-visible {
+    outline: 3px solid rgba(124, 58, 237, .45);
+    outline-offset: 3px;
+}
+
+
+/* =========================================================
+   PICKING (TELA DE DETALHE)
+========================================================= */
+
+/* A pesquisa filtra o kanban; na tela do picking ela fica oculta. */
+body.beneficiamento-detail-open .topbar .search-options-wrapper,
+body.beneficiamento-detail-open .topbar .search-area {
+    display: none;
+}
+
+/* Ocupa a largura toda, como os cards das outras etapas (padding do .main-content). */
+.beneficiamento-detail {
+    padding-top: 20px;
+}
+
+.beneficiamento-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 16px 0 10px;
+    border-radius: 14px;
+    background: var(--secondary-button-background);
+    color: var(--secondary-button-text);
+    font-size: 14px;
+    font-weight: 900;
+    letter-spacing: .04em;
+    transition: transform .15s ease;
+}
+
+.beneficiamento-back:active {
+    transform: scale(.97);
+}
+
+.beneficiamento-back .ui-icon {
+    width: 20px;
+    height: 20px;
+}
+
+.beneficiamento-detail-card {
+    padding: 26px 28px 28px;
+    border-left-width: 9px;
+}
+
+.beneficiamento-detail-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.beneficiamento-detail-title {
+    min-width: 0;
+}
+
+.beneficiamento-detail-kicker {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--blue);
+    font-size: 13px;
+    font-weight: 900;
+    letter-spacing: .12em;
+}
+
+html[data-theme="dark"] .beneficiamento-detail-kicker {
+    color: #c4b5fd;
+}
+
+.beneficiamento-detail-title h2 {
+    margin-bottom: 10px;
+    font-size: 32px;
+    font-weight: 900;
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+}
+
+/* Data de entrega em destaque, no padrão das caixas do dashboard. */
+.beneficiamento-detail-date {
+    display: flex;
+    flex-shrink: 0;
+    flex-direction: column;
+    align-items: flex-end;
+    padding: 14px 18px;
+    border-radius: 18px;
+    background: var(--brand-gradient);
+    color: #ffffff;
+    box-shadow: 0 10px 24px rgba(219, 39, 119, .22);
+}
+
+.beneficiamento-detail-date small {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .1em;
+    opacity: .92;
+}
+
+.beneficiamento-detail-date strong {
+    font-size: 24px;
+    font-weight: 900;
+}
+
+/* Trilha com os três estágios do kanban. */
+.beneficiamento-stage-track {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 22px;
+    list-style: none;
+}
+
+.beneficiamento-stage-step {
+    --step-gradient: var(--grad-orange);
+
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface-secondary);
+    color: var(--muted);
+}
+
+.beneficiamento-stage-step--progress {
+    --step-gradient: var(--grad-violet);
+}
+
+.beneficiamento-stage-step--completed {
+    --step-gradient: var(--grad-green);
+}
+
+.beneficiamento-stage-dot {
+    display: flex;
+    width: 30px;
+    height: 30px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--surface);
+    font-size: 14px;
+    font-weight: 900;
+}
+
+.beneficiamento-stage-name {
+    min-width: 0;
+    font-size: 13px;
+    font-weight: 900;
+    letter-spacing: .06em;
+    overflow-wrap: anywhere;
+}
+
+.beneficiamento-stage-step.is-done {
+    border-color: transparent;
+    background: rgba(5, 150, 105, .12);
+    color: var(--green);
+}
+
+.beneficiamento-stage-step.is-done .beneficiamento-stage-dot {
+    background: var(--green);
+    color: #ffffff;
+}
+
+.beneficiamento-stage-step.is-current {
+    border-color: transparent;
+    background: var(--step-gradient);
+    color: #ffffff;
+    box-shadow: 0 10px 22px rgba(30, 27, 46, .16);
+}
+
+.beneficiamento-stage-step.is-current .beneficiamento-stage-dot {
+    background: rgba(255, 255, 255, .25);
+    color: #ffffff;
+}
+
+/* Produtos de envio/retorno e tratamento. */
+.beneficiamento-detail-products {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.beneficiamento-detail-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+}
+
+.beneficiamento-detail-tile {
+    min-width: 0;
+    padding: 14px 16px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--surface-secondary);
+    transition: border-color .2s ease, background .2s ease;
+}
+
+.beneficiamento-detail-tile--product {
+    border-left: 5px solid var(--purple);
+}
+
+.beneficiamento-detail-tile span {
+    display: block;
+    margin-bottom: 5px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.beneficiamento-detail-tile strong {
+    display: block;
+    font-size: 18px;
+    font-weight: 800;
+    overflow-wrap: anywhere;
+}
+
+/* Peso, volumes e batch já informados. */
+.beneficiamento-detail-tile.is-filled {
+    border-color: rgba(5, 150, 105, .45);
+    background: rgba(5, 150, 105, .08);
+}
+
+.beneficiamento-detail-tile.is-filled span {
+    color: var(--green);
+}
+
+/* Ações: largura total por padrão; alerta e etiqueta dividem a linha. */
+.beneficiamento-detail-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 24px;
+    padding-top: 24px;
+    border-top: 1px solid var(--border);
+}
+
+.beneficiamento-action--wide {
+    grid-column: 1 / -1;
+}
+
+.beneficiamento-detail-actions .main-action {
+    min-height: 76px;
+    padding: 8px 14px;
+    text-align: center;
+}
+
+.beneficiamento-detail-actions--choice .main-action {
+    min-height: 120px;
+    font-size: 18px;
+}
+
+.beneficiamento-action-text {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+}
+
+.beneficiamento-action-hint {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .02em;
+    opacity: .85;
+}
+
+.beneficiamento-detail-actions .quality-action:not(:disabled) {
+    background: var(--grad-red);
+    color: #ffffff;
+}
+
+/* Botão desabilitado fica inteiro cinza (fundo e texto), como no restante do app. */
+.beneficiamento-detail-actions .main-action:disabled {
+    background: #e4e1ee;
+    color: #8c88a0;
+    box-shadow: none;
+    cursor: not-allowed;
+    filter: none;
+}
+
+.beneficiamento-detail-actions .action-icon-small,
+.beneficiamento-detail-actions .ui-icon {
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+}
+
+
+/* =========================================================
+   MODAIS DE PESO E VOLUME
+========================================================= */
+
+html[data-theme="dark"] .beneficiamento-form-modal {
+    --border: #4d5e7a;
+}
+
+.beneficiamento-form-modal {
+    width: min(540px, 100%);
+}
+
+.beneficiamento-modal-form {
+    padding: 0 26px;
+}
+
+.beneficiamento-modal-form .modal-footer {
+    padding-right: 0;
+    padding-left: 0;
+}
+
+.beneficiamento-modal-form input[type="number"] {
+    font-size: 20px;
+    font-weight: 900;
+}
+
+.beneficiamento-field-hint {
+    display: block;
+    margin-top: 6px;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.beneficiamento-modal-note {
+    padding: 12px 14px;
+    border: 2px solid #ffd36a;
+    border-radius: 10px;
+    background: #fff4d7;
+    color: #805d00;
+    font-size: 14px;
+    line-height: 1.45;
+}
+
+.beneficiamento-stepper {
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr) 56px;
+    gap: 8px;
+}
+
+.beneficiamento-stepper input {
+    text-align: center;
+}
+
+.beneficiamento-stepper-button {
+    height: 52px;
+    border-radius: 9px;
+    background: var(--grad-violet);
+    color: #ffffff;
+    font-size: 26px;
+    font-weight: 900;
+    transition: transform .15s ease;
+}
+
+.beneficiamento-stepper-button:active {
+    transform: scale(.94);
+}
+
+
+/* =========================================================
+   MODAL MISTURAR MATERIAL
+========================================================= */
+
+html[data-theme="dark"] .mix-material-modal {
+    --border: #4d5e7a;
+}
+
+.mix-material-modal {
+    width: min(640px, 100%);
+}
+
+.mix-material-form {
+    padding: 0 26px;
+}
+
+.mix-material-form .modal-footer {
+    padding-right: 0;
+    padding-left: 0;
+}
+
+.mix-counter {
+    color: var(--muted);
+    font-weight: 700;
+}
+
+.mix-option-list {
+    display: flex;
+    max-height: 260px;
+    overflow-y: auto;
+    flex-direction: column;
+    gap: 8px;
+    padding: 2px;
+}
+
+.mix-option {
+    min-height: 58px;
+    padding: 10px 14px;
+}
+
+.mix-option:has(input:checked) {
+    border-color: var(--purple);
+    background: rgba(124, 58, 237, .12);
+}
+
+/* Sobrescreve o ".form-group input" (campos de texto) para radio/checkbox. */
+.mix-material-form .mix-option input,
+.beneficiamento-modal-form .mix-option input {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    padding: 0;
+    accent-color: var(--purple);
+}
+
+.mix-option-text {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.mix-option-text strong {
+    overflow-wrap: anywhere;
+}
+
+.mix-option-text small {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.mix-option-badge {
+    flex-shrink: 0;
+    padding: 4px 8px;
+    border-radius: 7px;
+    background: #eee8ff;
+    color: #5030b0;
+    font-size: 11px;
+    font-weight: 900;
+}
+
+.mix-empty {
+    padding: 16px;
+    border: 2px dashed var(--border);
+    border-radius: 12px;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 600;
+    text-align: center;
+}
+
+
+/* =========================================================
+   PICKING — RESPONSIVO
+========================================================= */
+
+@media (max-width: 1100px) {
+    .beneficiamento-detail-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 900px) {
+    .beneficiamento-detail-products {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 760px) {
+    .beneficiamento-detail {
+        padding-top: 12px;
+    }
+
+    .beneficiamento-detail-card {
+        padding: 18px;
+    }
+
+    .beneficiamento-detail-header {
+        flex-direction: column;
+    }
+
+    .beneficiamento-detail-date {
+        align-self: stretch;
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .beneficiamento-detail-title h2 {
+        font-size: 26px;
+    }
+
+    .beneficiamento-stage-track {
+        gap: 6px;
+    }
+
+    .beneficiamento-stage-step {
+        flex-direction: column;
+        justify-content: center;
+        gap: 6px;
+        padding: 10px 6px;
+        text-align: center;
+    }
+
+    .beneficiamento-stage-name {
+        font-size: 10px;
+        letter-spacing: .02em;
+    }
+
+    .beneficiamento-detail-tile strong {
+        font-size: 16px;
+    }
+
+    .mix-material-form,
+    .beneficiamento-modal-form {
+        padding: 0 18px;
+    }
+}
+
+@media (max-width: 480px) {
+    .beneficiamento-detail-grid {
+        gap: 8px;
+    }
+
+    .beneficiamento-detail-tile {
+        padding: 12px;
+    }
+
+    .beneficiamento-detail-actions .main-action {
+        font-size: 14px;
+    }
+}
+
+/* Opção indisponível no modal (ex.: PDF antes de gerar o relatório). */
+.mix-option:has(input:disabled) {
+    cursor: not-allowed;
+    opacity: .55;
+}
+
+
+/* =========================================================
+   CORREÇÃO DE PESO
+========================================================= */
+
+/* Botão "Solicitar Correção de Peso" (laranja, como na separação). */
+.beneficiamento-detail-actions .correction-action:not(:disabled) {
+    background: var(--grad-orange);
+    color: #ffffff;
+}
+
+/* Faixa diagonal no card do kanban (mesmo estilo da tarja de estoque
+   do recebimento qualidade, ajustada à largura do card do kanban). */
+.correction-diagonal-clip {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+}
+
+.correction-diagonal-banner {
+    position: absolute;
+    top: 44px;
+    right: -76px;
+
+    width: 270px;
+    min-height: 28px;
+    box-sizing: border-box;
+    padding: 6px 12px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+
+    transform: rotate(45deg);
+    transform-origin: center;
+
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .08em;
+    line-height: 1.2;
+    text-transform: uppercase;
+    white-space: nowrap;
+
+    background:
+        linear-gradient(100deg, rgba(255, 255, 255, 0) 35%, rgba(255, 255, 255, .32) 50%, rgba(255, 255, 255, 0) 65%),
+        var(--brand-gradient);
+    background-size: 240% 100%, 100% 100%;
+    background-repeat: no-repeat;
+    animation: tarja-sheen 3.6s linear infinite;
+
+    box-shadow:
+        0 8px 18px rgba(219, 39, 119, .32),
+        inset 0 1px 0 rgba(255, 255, 255, .45);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .18);
+    user-select: none;
+}
+
+.correction-diagonal-banner .ui-icon {
+    width: 15px;
+    height: 15px;
+}
+
+/* A faixa ocupa o canto superior direito: a data de entrega desce para
+   baixo do nome, alinhada à esquerda. */
+.beneficiamento-card.has-correction-banner .beneficiamento-card-header {
+    flex-direction: column;
+    gap: 4px;
+    padding-right: 70px;
+}
+
+.beneficiamento-card.has-correction-banner .beneficiamento-card-date {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 6px;
+}
+
+.correction-diagonal-banner .ui-icon {
+    width: 13px;
+    height: 13px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .correction-diagonal-banner {
+        animation: none;
+    }
+}
+
+
+/* =========================================================
+   RASCUNHO DA FATURA — MODAL COM O LINK DO ODOO
+========================================================= */
+
+.action-modal .action-icon .ui-icon {
+    width: 40px;
+    height: 40px;
+}
+
+.beneficiamento-odoo-link {
+    display: block;
+    margin: 14px 30px 0;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface-secondary);
+    color: var(--blue);
+    font-size: 13px;
+    font-weight: 700;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+html[data-theme="dark"] .beneficiamento-odoo-link {
+    color: #c4b5fd;
+}
+
+/* Link com o visual do botão principal dos modais. Como é um <a>, não pega
+   o "flex: 1" de ".modal-footer button": divide a linha igual ao FECHAR. */
+.modal-footer .beneficiamento-odoo-button {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    padding: 0 28px;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+
+/* =========================================================
+   ABAS DO PICKING E MODAL CONSULTAR BENEFICIAMENTO
+   O modal é o mesmo do recebimento qualidade (estilos copiados de
+   recebimento_qualidade.css, que esta página não carrega).
+========================================================= */
+
+/* As abas ficam acima da borda do card: espaço para não encostar no card de cima. */
+.kanban-column-list {
+    padding-top: 14px;
+    gap: 26px;
+}
+
+   ========================================================= */
+
+.beneficiamento-body {
+    padding: 0 26px 8px;
+}
+
+.beneficiamento-message {
+    padding: 18px 16px;
+    border-radius: 10px;
+    background: var(--surface-secondary);
+    border: 2px solid var(--border);
+    color: var(--text);
+    font-size: 16px;
+    font-weight: 600;
+    text-align: center;
+}
+
+.beneficiamento-section {
+    position: relative;
+    margin-bottom: 16px;
+    padding: 20px 22px;
+    border-radius: 12px;
+    background: var(--surface-secondary);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--app-primary);
+    color: var(--text);
+}
+
+.beneficiamento-section:last-child {
+    margin-bottom: 0;
+}
+
+.beneficiamento-section-title {
+    margin-bottom: 14px;
+}
+
+/* Linha "Rótulo: valor": rótulo à esquerda, valor em destaque à direita */
+.beneficiamento-row {
+    display: grid;
+    grid-template-columns: minmax(140px, 42%) 1fr;
+    align-items: baseline;
+    gap: 6px 20px;
+    padding: 12px 0;
+    border-top: 1px solid var(--border);
+}
+
+.beneficiamento-row:first-of-type {
+    border-top: none;
+    padding-top: 0;
+}
+
+.beneficiamento-row-label {
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.45;
+    letter-spacing: .03em;
+    color: var(--text);
+    opacity: .75;
+}
+
+.beneficiamento-row-value {
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.45;
+    color: var(--text);
+    overflow-wrap: anywhere;
+}
+
+/* Linha sem rótulo: funciona como subtítulo do grupo */
+.beneficiamento-text {
+    margin: 18px 0 4px;
+    font-size: 13px;
+    font-weight: 900;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--app-primary);
+}
+
+.beneficiamento-text:first-of-type {
+    margin-top: 0;
+}
+
+@media (max-width: 480px) {
+    .beneficiamento-body {
+        padding: 0 16px 8px;
+    }
+
+    .beneficiamento-row {
+        grid-template-columns: 1fr;
+        gap: 4px;
+    }
+}
+
+/* Card do kanban é estreito: mesmas abas e posição, só mais compactas. */
+.beneficiamento-card--clickable .card-tabs {
+    gap: 6px;
+}
+
+.beneficiamento-card--clickable .card-tabs .chat-tab {
+    gap: 6px;
+    height: 32px;
+    padding: 0 10px;
+    font-size: 16px;
+}
+
+.beneficiamento-card--clickable .card-tabs .chat-tab-label {
+    font-size: 12px;
+}
+
+/* A data de entrega fica no canto, logo abaixo das abas: desce um pouco. */
+.beneficiamento-card--clickable .beneficiamento-card-date {
+    margin-top: 14px;
+}
+
+/* Com a faixa de correção a data fica abaixo do nome, sem esse espaço. */
+.beneficiamento-card--clickable.has-correction-banner .beneficiamento-card-date {
+    margin-top: 0;
+}
