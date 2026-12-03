@@ -306,6 +306,14 @@
             </div>
 
             <form id="supplierItemsForm" class="mix-material-form">
+                <!-- Misturar Material: pickings do mesmo fornecedor e tratamento ainda sem peso -->
+                <div id="supplierItemsWeightWarning" class="quantity-warning beneficiamento-weight-warning hidden" role="alert">
+                    <svg class="ui-icon quantity-warning-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 2.8 19.5h18.4L12 4z"/><path d="M12 10v4.5M12 17.2v.1"/></svg>
+                    Para misturar material é necessário preencher o peso de todos os pickings antes de misturar o material.
+                    <strong>Pickings do mesmo fornecedor e tratamento sem peso:</strong>
+                    <span id="supplierItemsWeightWarningList"></span>
+                </div>
+
                 <div class="form-group">
                     <label>Fornecedor</label>
                     <div id="supplierItemsSupplierList" class="mix-option-list" role="radiogroup" aria-label="Fornecedor"></div>

@@ -342,8 +342,52 @@ class InventoryBeneficiamentoService(InventoryService):
 
     @staticmethod
     def list_mix_options(client: OdooClient, beneficiamento_id: int) -> Dict[str, Any]:
-        """Opções do modal "Misturar Material"."""
-        return InventoryBeneficiamentoService._list_selection_options(client, beneficiamento_id, require_batch=False)
+        """
+        Opções do modal "Misturar Material", mais os beneficiamentos do mesmo
+        fornecedor e tratamento que ainda estão sem peso ("pending_weight").
+        Enquanto houver algum, a mistura fica bloqueada no app: todos os
+        pickings precisam ter peso antes de misturar.
+        """
+        options = InventoryBeneficiamentoService._list_selection_options(client, beneficiamento_id, require_batch=False)
+        options["pending_weight"] = InventoryBeneficiamentoService._list_pending_weight(client, beneficiamento_id)
+        return options
+
+    @staticmethod
+    def _list_pending_weight(client: OdooClient, beneficiamento_id: int) -> List[Dict[str, Any]]:
+        cls = InventoryBeneficiamentoService
+        default_message = "Não foi possível consultar os pickings sem peso."
+
+        record = cls._read_one(client, beneficiamento_id, ["fornecedor_subcontratacao_id", "subcontratacao_id"], default_message)
+        supplier_id = cls._many2one(record.get("fornecedor_subcontratacao_id"))[0]
+        treatment_id = cls._many2one(record.get("subcontratacao_id"))[0]
+        if not supplier_id or not treatment_id:
+            return []
+
+        try:
+            pending = client.execute(
+                cls.MODEL,
+                "search_read",
+                [
+                    ("fornecedor_subcontratacao_id", "=", supplier_id),
+                    ("subcontratacao_id", "=", treatment_id),
+                    ("stage_id", "in", [stage["id"] for stage in cls.KANBAN_STAGES if stage["id"] != cls.RELEASED_STAGE_ID]),
+                    ("report_id", "=", False),
+                    ("peso", "=", 0),
+                ],
+                fields=["name", "picking_origem_id"],
+                order="name asc, id asc",
+            )
+        except (OSError, xmlrpc.client.Error) as error:
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=default_message) from error
+
+        return [
+            {
+                "id": item["id"],
+                "reference": item.get("name") or f"BEN-{item['id']}",
+                "pickingName": cls._many2one(item.get("picking_origem_id"))[1],
+            }
+            for item in pending
+        ]
 
     @staticmethod
     def list_report_options(client: OdooClient, beneficiamento_id: int) -> Dict[str, Any]:

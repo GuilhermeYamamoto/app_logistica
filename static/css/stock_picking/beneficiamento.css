@@ -553,11 +553,6 @@ html[data-theme="dark"] .beneficiamento-detail-kicker {
     text-align: center;
 }
 
-.beneficiamento-detail-actions--choice .main-action {
-    min-height: 120px;
-    font-size: 18px;
-}
-
 .beneficiamento-action-text {
     display: flex;
     min-width: 0;
@@ -1108,4 +1103,45 @@ html[data-theme="dark"] .beneficiamento-odoo-link {
 /* Com a faixa de correção a data fica abaixo do nome, sem esse espaço. */
 .beneficiamento-card--clickable.has-correction-banner .beneficiamento-card-date {
     margin-top: 0;
+}
+
+/* =========================================================
+   CRIAR LOTE "ou" MISTURAR MATERIAL
+========================================================= */
+
+.beneficiamento-or-row {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+}
+
+.beneficiamento-or-label {
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 900;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+}
+
+/* Alerta de pickings sem peso dentro do formulário do modal. */
+.mix-material-form .beneficiamento-weight-warning {
+    margin: 0 0 17px;
+}
+
+.beneficiamento-weight-warning #supplierItemsWeightWarningList {
+    display: block;
+    margin-top: 4px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+    .beneficiamento-or-row {
+        grid-template-columns: 1fr;
+        gap: 6px;
+        justify-items: stretch;
+        text-align: center;
+    }
 }

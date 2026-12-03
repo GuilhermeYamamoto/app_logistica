@@ -92,6 +92,8 @@
         selectionItemsEmpty: document.getElementById("supplierItemsItemsEmpty"),
         selectionItemsCounter: document.getElementById("supplierItemsCounter"),
         selectionSubmit: document.getElementById("supplierItemsSubmit"),
+        selectionWeightWarning: document.getElementById("supplierItemsWeightWarning"),
+        selectionWeightWarningList: document.getElementById("supplierItemsWeightWarningList"),
         weightForm: document.getElementById("weightForm"),
         weightInfo: document.getElementById("weightModalInfo"),
         weightInput: document.getElementById("weightInput"),
@@ -632,11 +634,9 @@
        PICKING (TELA DE DETALHE)
     ========================================================= */
 
-    // Estado da tela aberta. "mode" é a escolha visual entre criar lote e
-    // misturar material; volta a ser nula sempre que o picking é aberto.
+    // Estado da tela aberta.
     const detail = {
         recordId: null,
-        mode: null,
     };
 
     function getDetailIdFromUrl() {
@@ -679,7 +679,6 @@
         }
 
         detail.recordId = record.id;
-        detail.mode = null;
 
         if (updateUrl) {
             setDetailUrl(record.id);
@@ -691,7 +690,6 @@
 
     function closeDetail({ updateUrl = true, replace = false } = {}) {
         detail.recordId = null;
-        detail.mode = null;
         elements.detailCard?.querySelectorAll("[data-print-button-shake-timer]").forEach(stopPrintButtonAttention);
 
         if (updateUrl) {
@@ -738,11 +736,6 @@
         return button;
     }
 
-    function chooseMode(mode) {
-        detail.mode = mode;
-        renderDetail();
-    }
-
     // Alerta de qualidade (o Odoo só o exibe na Montagem de Carga). Ocupa a
     // linha inteira, exceto quando divide a linha com outro botão.
     function createQualityAlertAction(record, wide) {
@@ -781,8 +774,8 @@
     }
 
     // Fases do picking (na ordem do processo no Odoo):
-    //   1. sem lote ............ escolha (criar lote | misturar) e depois peso,
-    //                            volume, alerta (só na Montagem de Carga) e o botão escolhido
+    //   1. sem lote ............ peso, volume, alerta (só na Montagem de Carga)
+    //                            e "criar lote ou misturar material"
     //   2. lote criado ......... alerta de qualidade + gerar relatório
     //   3. relatório gerado .... alerta | imprimir etiqueta (etiqueta e PDF do relatório)
     //                            + concluído (liberado depois de imprimir e baixar o PDF)
@@ -894,27 +887,8 @@
             return;
         }
 
-        // 1a. Escolher entre criar lote e misturar material (apenas visual).
-        if (!detail.mode) {
-            setActions([
-                createDetailAction({
-                    label: "CRIAR LOTE",
-                    icon: "package",
-                    className: "validation-action",
-                    onClick: () => chooseMode("lote"),
-                }),
-                createDetailAction({
-                    label: "MISTURAR MATERIAL",
-                    icon: "layers",
-                    className: "package-action",
-                    onClick: () => chooseMode("misturar"),
-                }),
-            ], "choice");
-            return;
-        }
-
-        // 1b. Ações do picking, finalizando com o botão escolhido. O alerta de
-        // qualidade só existe na Montagem de Carga (como no Odoo).
+        // 1. Sem lote: peso, volume, alerta (só na Montagem de Carga, como no
+        // Odoo) e, por último, CRIAR LOTE ou MISTURAR MATERIAL.
         const actions = [
             createDetailAction({
                 label: "ADICIONAR PESO",
@@ -945,25 +919,28 @@
             ? (record.correctionRequested ? "Aguardando a correção do peso" : "Solicite a correção do peso primeiro")
             : null;
 
-        actions.push(detail.mode === "lote"
-            ? createDetailAction({
+        // Dois caminhos na mesma linha, separados por "ou".
+        const batchRow = createElement("div", "beneficiamento-or-row");
+        batchRow.append(
+            createDetailAction({
                 label: "CRIAR LOTE",
                 icon: "package",
                 className: "validation-action",
-                wide: true,
                 disabled: weightDivergence,
                 hint: lockHint,
                 onClick: () => createBatch(record),
-            })
-            : createDetailAction({
+            }),
+            createElement("span", "beneficiamento-or-label", "ou"),
+            createDetailAction({
                 label: "MISTURAR MATERIAL",
                 icon: "layers",
-                className: "validation-action",
-                wide: true,
+                className: "package-action",
                 disabled: weightDivergence,
                 hint: lockHint,
                 onClick: () => openSelectionModal("misturar", record),
-            }));
+            }),
+        );
+        actions.push(batchRow);
 
         setActions(actions);
     }
@@ -1625,6 +1602,9 @@
         items: [],
         supplierId: null,
         selectedIds: new Set(),
+        // Misturar: pickings do mesmo fornecedor e tratamento ainda sem peso.
+        // Enquanto houver algum, a mistura fica bloqueada.
+        pendingWeight: [],
     };
 
     function createMixOption({ type, name, value, checked, title, subtitle, badge }) {
@@ -1659,8 +1639,20 @@
         }
 
         if (elements.selectionSubmit) {
-            elements.selectionSubmit.disabled = !selection.supplierId || count === 0;
+            elements.selectionSubmit.disabled =
+                !selection.supplierId || count === 0 || selection.pendingWeight.length > 0;
         }
+    }
+
+    function renderWeightWarning() {
+        const pending = selection.pendingWeight;
+
+        if (elements.selectionWeightWarningList) {
+            elements.selectionWeightWarningList.textContent = pending
+                .map((item) => (item.pickingName ? `${item.reference} (${item.pickingName})` : item.reference))
+                .join(", ");
+        }
+        elements.selectionWeightWarning?.classList.toggle("hidden", pending.length === 0);
     }
 
     function renderSelectionItems() {
@@ -1784,6 +1776,11 @@
                     elements.selectionSubmit.textContent = config.submitLabel;
                 }
 
+                selection.pendingWeight = mode === "misturar" && Array.isArray(data.pending_weight)
+                    ? data.pending_weight
+                    : [];
+                renderWeightWarning();
+
                 selectSelectionSupplier(currentSupplier ? currentSupplier.id : null);
                 renderSelectionSuppliers();
 
@@ -1799,6 +1796,11 @@
         event.preventDefault();
 
         const config = SELECTION_MODES[selection.mode];
+        if (selection.pendingWeight.length > 0) {
+            inventory.showToast("Para misturar material é necessário preencher o peso de todos os pickings antes de misturar o material.", "!");
+            return;
+        }
+
         if (!config || inventory.isActionInProgress() || !selection.supplierId || selection.selectedIds.size === 0) {
             return;
         }
