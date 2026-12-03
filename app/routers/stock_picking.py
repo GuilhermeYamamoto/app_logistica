@@ -790,6 +790,15 @@ def create_beneficiamento_invoice_draft(beneficiamento_id: int, client: OdooClie
     return InventoryBeneficiamentoService.create_invoice_draft(client, beneficiamento_id)
 
 
+@router.post("/api/inventario/beneficiamentos/{beneficiamento_id}/consultar")
+def consult_beneficiamento(beneficiamento_id: int, client: OdooClient = Depends(get_odoo_client)):
+    """
+    Aba "Consultar Beneficiamento": botão "Consulte" do formulário do
+    beneficiamento (action_consulte_informacao_subcontratacao).
+    """
+    return InventoryBeneficiamentoService.consult(client, beneficiamento_id)
+
+
 @router.post("/api/inventario/beneficiamentos/{beneficiamento_id}/concluir")
 def conclude_beneficiamento(beneficiamento_id: int, client: OdooClient = Depends(get_odoo_client)):
     """

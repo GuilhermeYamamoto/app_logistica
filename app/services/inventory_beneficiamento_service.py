@@ -342,8 +342,52 @@ class InventoryBeneficiamentoService(InventoryService):
 
     @staticmethod
     def list_mix_options(client: OdooClient, beneficiamento_id: int) -> Dict[str, Any]:
-        """Opções do modal "Misturar Material"."""
-        return InventoryBeneficiamentoService._list_selection_options(client, beneficiamento_id, require_batch=False)
+        """
+        Opções do modal "Misturar Material", mais os beneficiamentos do mesmo
+        fornecedor e tratamento que ainda estão sem peso ("pending_weight").
+        Enquanto houver algum, a mistura fica bloqueada no app: todos os
+        pickings precisam ter peso antes de misturar.
+        """
+        options = InventoryBeneficiamentoService._list_selection_options(client, beneficiamento_id, require_batch=False)
+        options["pending_weight"] = InventoryBeneficiamentoService._list_pending_weight(client, beneficiamento_id)
+        return options
+
+    @staticmethod
+    def _list_pending_weight(client: OdooClient, beneficiamento_id: int) -> List[Dict[str, Any]]:
+        cls = InventoryBeneficiamentoService
+        default_message = "Não foi possível consultar os pickings sem peso."
+
+        record = cls._read_one(client, beneficiamento_id, ["fornecedor_subcontratacao_id", "subcontratacao_id"], default_message)
+        supplier_id = cls._many2one(record.get("fornecedor_subcontratacao_id"))[0]
+        treatment_id = cls._many2one(record.get("subcontratacao_id"))[0]
+        if not supplier_id or not treatment_id:
+            return []
+
+        try:
+            pending = client.execute(
+                cls.MODEL,
+                "search_read",
+                [
+                    ("fornecedor_subcontratacao_id", "=", supplier_id),
+                    ("subcontratacao_id", "=", treatment_id),
+                    ("stage_id", "in", [stage["id"] for stage in cls.KANBAN_STAGES if stage["id"] != cls.RELEASED_STAGE_ID]),
+                    ("report_id", "=", False),
+                    ("peso", "=", 0),
+                ],
+                fields=["name", "picking_origem_id"],
+                order="name asc, id asc",
+            )
+        except (OSError, xmlrpc.client.Error) as error:
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=default_message) from error
+
+        return [
+            {
+                "id": item["id"],
+                "reference": item.get("name") or f"BEN-{item['id']}",
+                "pickingName": cls._many2one(item.get("picking_origem_id"))[1],
+            }
+            for item in pending
+        ]
 
     @staticmethod
     def list_report_options(client: OdooClient, beneficiamento_id: int) -> Dict[str, Any]:
@@ -1076,4 +1120,57 @@ class InventoryBeneficiamentoService(InventoryService):
             "invoice_id": invoice_id,
             "invoice_name": invoice_name,
             "odoo_url": cls.odoo_record_url(beneficiamento_id),
+        }
+
+    ####################################
+    #  CONSULTAR BENEFICIAMENTO
+    ####################################
+    #
+    #  Botão "Consulte" do formulário do beneficiamento:
+    #  beneficiamento.action_consulte_informacao_subcontratacao. Conforme o
+    #  local do picking de origem, o Odoo monta a consulta de beneficiamento
+    #  ("STO") ou de conserto ("Consertar") e devolve o texto em
+    #  context.default_message (wizard notification.message.wizard).
+    #
+    #  Não é a ação 1891 do stock.picking: aquela é a consulta do
+    #  recebimento qualidade e traz outras informações.
+    #
+    ####################################
+    @staticmethod
+    def consult(client: OdooClient, beneficiamento_id: int) -> Dict[str, Any]:
+        default_message = "Não foi possível consultar o beneficiamento no Odoo."
+
+        try:
+            action = client.execute(
+                InventoryBeneficiamentoService.MODEL,
+                "action_consulte_informacao_subcontratacao",
+                [beneficiamento_id],
+            )
+        except xmlrpc.client.Fault as error:
+            # Local do picking sem "STO" nem "Consertar": o método não retorna nada.
+            if "cannot marshal" not in str(error.faultString or ""):
+                raise InventoryBeneficiamentoService._odoo_error(error, default_message) from error
+            action = None
+        except (OSError, xmlrpc.client.Error) as error:
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=default_message) from error
+
+        context = action.get("context") if isinstance(action, dict) else None
+        message = (context or {}).get("default_message") if isinstance(context, dict) else None
+
+        if not message:
+            return {
+                "success": True,
+                "beneficiamento_id": beneficiamento_id,
+                "action_name": "Consulte Beneficiamento",
+                "fields": [],
+                "message": "O Odoo não retornou informações de consulta para este beneficiamento.",
+            }
+
+        return {
+            "success": True,
+            "beneficiamento_id": beneficiamento_id,
+            "action_name": action.get("name") or "Consulte Beneficiamento",
+            # Mesmo formato da consulta do recebimento qualidade: o campo
+            # "message" é exibido sem título e cada "Rótulo: valor" vira uma linha.
+            "fields": [{"name": "message", "label": "Consulte", "value": str(message)}],
         }
