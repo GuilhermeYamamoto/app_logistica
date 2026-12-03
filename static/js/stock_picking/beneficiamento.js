@@ -317,8 +317,8 @@
 
     /* =========================================================
        ABAS DO PICKING (Consultar Beneficiamento + Follow-Up)
-       Mesmas abas das outras etapas, no topo do card. O backend é o
-       mesmo: as duas usam o picking de origem (stock.picking).
+       Mesmas abas das outras etapas, no topo do card. O Follow-Up usa o
+       picking de origem (stock.picking); a consulta usa o beneficiamento.
     ========================================================= */
 
     // Registro no formato que o chat do base.js espera (id = stock.picking).
@@ -357,19 +357,16 @@
             return tabs;
         }
 
-        // Consultar Beneficiamento à esquerda do Follow-Up, como no recebimento
-        // qualidade. Só a partir da Montagem de Carga (stage_id 2).
-        if (Number(record.stageId) >= MONTAGEM_CARGA_STAGE_ID) {
-            tabs.append(createPickingTab({
+        tabs.append(
+            // Consultar Beneficiamento à esquerda do Follow-Up, como no recebimento
+            // qualidade. Disponível em todos os estágios.
+            createPickingTab({
                 className: "chat-tab beneficiamento-tab",
                 icon: "screw",
                 label: compact ? "Consultar" : "Consultar Beneficiamento",
                 ariaLabel: "Consultar beneficiamento do registro",
                 onClick: () => openConsultBeneficiamentoModal(record),
-            }));
-        }
-
-        tabs.append(
+            }),
             createPickingTab({
                 className: "chat-tab",
                 icon: "chat",
@@ -384,7 +381,7 @@
 
     /* =========================================================
        MODAL CONSULTAR BENEFICIAMENTO
-       Mesmo modal do recebimento qualidade (ação 1891 no picking).
+       Mesmo visual do recebimento qualidade, com a consulta do beneficiamento.
     ========================================================= */
 
     function renderConsultMessage(text) {
@@ -449,7 +446,9 @@
 
         try {
             const data = await requestJson(
-                `/api/inventario/pickings/${record.picking_id}/beneficiamento`,
+                // Consulta do próprio beneficiamento (botão "Consulte" do Odoo),
+                // não a ação 1891 do picking, que é a do recebimento qualidade.
+                `/api/inventario/beneficiamentos/${record.id}/consultar`,
                 { method: "POST" },
             );
 

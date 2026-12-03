@@ -1077,3 +1077,56 @@ class InventoryBeneficiamentoService(InventoryService):
             "invoice_name": invoice_name,
             "odoo_url": cls.odoo_record_url(beneficiamento_id),
         }
+
+    ####################################
+    #  CONSULTAR BENEFICIAMENTO
+    ####################################
+    #
+    #  Botão "Consulte" do formulário do beneficiamento:
+    #  beneficiamento.action_consulte_informacao_subcontratacao. Conforme o
+    #  local do picking de origem, o Odoo monta a consulta de beneficiamento
+    #  ("STO") ou de conserto ("Consertar") e devolve o texto em
+    #  context.default_message (wizard notification.message.wizard).
+    #
+    #  Não é a ação 1891 do stock.picking: aquela é a consulta do
+    #  recebimento qualidade e traz outras informações.
+    #
+    ####################################
+    @staticmethod
+    def consult(client: OdooClient, beneficiamento_id: int) -> Dict[str, Any]:
+        default_message = "Não foi possível consultar o beneficiamento no Odoo."
+
+        try:
+            action = client.execute(
+                InventoryBeneficiamentoService.MODEL,
+                "action_consulte_informacao_subcontratacao",
+                [beneficiamento_id],
+            )
+        except xmlrpc.client.Fault as error:
+            # Local do picking sem "STO" nem "Consertar": o método não retorna nada.
+            if "cannot marshal" not in str(error.faultString or ""):
+                raise InventoryBeneficiamentoService._odoo_error(error, default_message) from error
+            action = None
+        except (OSError, xmlrpc.client.Error) as error:
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=default_message) from error
+
+        context = action.get("context") if isinstance(action, dict) else None
+        message = (context or {}).get("default_message") if isinstance(context, dict) else None
+
+        if not message:
+            return {
+                "success": True,
+                "beneficiamento_id": beneficiamento_id,
+                "action_name": "Consulte Beneficiamento",
+                "fields": [],
+                "message": "O Odoo não retornou informações de consulta para este beneficiamento.",
+            }
+
+        return {
+            "success": True,
+            "beneficiamento_id": beneficiamento_id,
+            "action_name": action.get("name") or "Consulte Beneficiamento",
+            # Mesmo formato da consulta do recebimento qualidade: o campo
+            # "message" é exibido sem título e cada "Rótulo: valor" vira uma linha.
+            "fields": [{"name": "message", "label": "Consulte", "value": str(message)}],
+        }
