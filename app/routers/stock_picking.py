@@ -835,6 +835,15 @@ def add_beneficiamento_weight(beneficiamento_id: int, data: Dict[str, Any] = Bod
     return InventoryBeneficiamentoService.add_weight(client, beneficiamento_id, weight, done_quantity)
 
 
+@router.post("/api/inventario/beneficiamentos/{beneficiamento_id}/quantidade-concluida")
+def update_beneficiamento_done_quantity(beneficiamento_id: int, data: Dict[str, Any] = Body(...), client: OdooClient = Depends(get_odoo_client)):
+    """
+    Campo editável "Quantidade Concluída" da tela do picking: grava qtd_concluida.
+    """
+    done_quantity = parse_number(data.get("qtd_concluida"), "Informe uma quantidade concluída válida.", allow_minimum=True)
+    return InventoryBeneficiamentoService.update_done_quantity(client, beneficiamento_id, done_quantity)
+
+
 @router.post("/api/inventario/beneficiamentos/{beneficiamento_id}/volumes")
 def add_beneficiamento_volumes(beneficiamento_id: int, data: Dict[str, Any] = Body(...), client: OdooClient = Depends(get_odoo_client)):
     """
