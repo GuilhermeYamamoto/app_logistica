@@ -830,6 +830,67 @@ class InventoryBeneficiamentoService(InventoryService):
         return {"success": True, "beneficiamento_id": beneficiamento_id, "qtd_concluida": done_quantity}
 
     ####################################
+    #  FORNECEDOR (campo editável)
+    ####################################
+    #
+    #  Lista os fornecedores do res.partner (supplier_rank > 0, o marcador
+    #  de fornecedor do Odoo) com busca por nome e grava o escolhido em
+    #  fornecedor_subcontratacao_id. O write do beneficiamento no Odoo já
+    #  repassa o fornecedor para o partner_id do picking de origem.
+    #
+    ####################################
+    SUPPLIER_SEARCH_LIMIT = 50
+
+    @staticmethod
+    def list_suppliers(client: OdooClient, term: str = "") -> Dict[str, Any]:
+        domain: List[Tuple[str, str, Any]] = [("supplier_rank", ">", 0)]
+        term = (term or "").strip()
+        if term:
+            domain.append(("name", "ilike", term))
+
+        try:
+            partners = client.execute(
+                "res.partner",
+                "search_read",
+                domain,
+                fields=["name"],
+                order="name asc",
+                limit=InventoryBeneficiamentoService.SUPPLIER_SEARCH_LIMIT,
+            )
+        except xmlrpc.client.Fault as error:
+            raise InventoryBeneficiamentoService._odoo_error(error, "Não foi possível consultar os fornecedores.") from error
+        except (OSError, xmlrpc.client.Error) as error:
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Não foi possível consultar os fornecedores.") from error
+
+        return {
+            "suppliers": [{"id": partner["id"], "name": partner.get("name") or f"#{partner['id']}"} for partner in partners],
+            "limit": InventoryBeneficiamentoService.SUPPLIER_SEARCH_LIMIT,
+        }
+
+    @staticmethod
+    def update_supplier(client: OdooClient, beneficiamento_id: int, supplier_id: int) -> Dict[str, Any]:
+        cls = InventoryBeneficiamentoService
+        default_message = "Não foi possível gravar o fornecedor no Odoo."
+
+        record = cls._read_one(client, beneficiamento_id, ["stage_id", "report_id"], default_message)
+        cls._ensure_editable(record, "O fornecedor não pode ser alterado depois de gerar o relatório.")
+
+        try:
+            partners = client.execute("res.partner", "read", [supplier_id], fields=["name"])
+        except (OSError, xmlrpc.client.Error) as error:
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=default_message) from error
+        if not partners:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Fornecedor não encontrado.")
+
+        cls._write(client, beneficiamento_id, {"fornecedor_subcontratacao_id": supplier_id}, default_message)
+        return {
+            "success": True,
+            "beneficiamento_id": beneficiamento_id,
+            "supplier_id": supplier_id,
+            "supplier": partners[0].get("name"),
+        }
+
+    ####################################
     #  ADICIONAR VOLUME
     ####################################
     @staticmethod

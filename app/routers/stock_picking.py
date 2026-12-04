@@ -835,6 +835,29 @@ def add_beneficiamento_weight(beneficiamento_id: int, data: Dict[str, Any] = Bod
     return InventoryBeneficiamentoService.add_weight(client, beneficiamento_id, weight, done_quantity)
 
 
+@router.get("/api/inventario/beneficiamentos/fornecedores")
+def list_beneficiamento_suppliers(termo: str = "", client: OdooClient = Depends(get_odoo_client)):
+    """
+    Fornecedores (res.partner) para o campo editável "Fornecedor", filtrados por nome.
+    """
+    return InventoryBeneficiamentoService.list_suppliers(client, termo)
+
+
+@router.post("/api/inventario/beneficiamentos/{beneficiamento_id}/fornecedor")
+def update_beneficiamento_supplier(beneficiamento_id: int, data: Dict[str, Any] = Body(...), client: OdooClient = Depends(get_odoo_client)):
+    """
+    Campo editável "Fornecedor": grava fornecedor_subcontratacao_id.
+    """
+    try:
+        supplier_id = int(data.get("fornecedor_id"))
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Selecione o fornecedor.")
+    if supplier_id <= 0:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Selecione o fornecedor.")
+
+    return InventoryBeneficiamentoService.update_supplier(client, beneficiamento_id, supplier_id)
+
+
 @router.post("/api/inventario/beneficiamentos/{beneficiamento_id}/quantidade-concluida")
 def update_beneficiamento_done_quantity(beneficiamento_id: int, data: Dict[str, Any] = Body(...), client: OdooClient = Depends(get_odoo_client)):
     """
