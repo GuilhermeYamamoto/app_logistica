@@ -1059,14 +1059,11 @@ html[data-theme="dark"] .beneficiamento-odoo-link {
     font-size: 12px;
 }
 
-/* A data de entrega fica no canto, logo abaixo das abas: desce um pouco. */
-.beneficiamento-card--clickable .beneficiamento-card-date {
-    margin-top: 14px;
-}
-
-/* Com a faixa de correção a data fica abaixo do nome, sem esse espaço. */
-.beneficiamento-card--clickable.has-correction-banner .beneficiamento-card-date {
-    margin-top: 0;
+/* As abas ficam no topo do card: todo o conteúdo desce 14px (a data de
+   entrega continua na mesma altura de antes). O nome do picking fica na
+   altura do rótulo "ENTREGA SO" (cabeçalho alinhado pelo topo). */
+.beneficiamento-card--clickable {
+    padding-top: 31px;
 }
 
 /* =========================================================
