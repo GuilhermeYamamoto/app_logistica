@@ -1234,3 +1234,20 @@ html[data-theme="dark"] .beneficiamento-editable-tile.is-editable > span {
     width: 20px;
     height: 20px;
 }
+
+/* Tela do picking: o bloco "DATA ENTREGA SO" começa na altura do número do
+   picking (abaixo do rótulo "PICKING": 18px de linha + 4px de margem). */
+.beneficiamento-detail-kicker {
+    line-height: 18px;
+}
+
+.beneficiamento-detail-date {
+    margin-top: 22px;
+}
+
+@media (max-width: 760px) {
+    /* No celular a data fica abaixo do título, ocupando a largura toda. */
+    .beneficiamento-detail-date {
+        margin-top: 0;
+    }
+}
