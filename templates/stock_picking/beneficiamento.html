@@ -116,9 +116,21 @@
                     <span>Picking de Origem</span>
                     <strong data-detail="pickingName">-</strong>
                 </div>
-                <div class="beneficiamento-detail-tile">
+                <!-- Campo editável: lista de fornecedores (res.partner) com busca por nome -->
+                <div class="beneficiamento-detail-tile beneficiamento-editable-tile beneficiamento-supplier-tile" data-detail-tile="supplier" data-supplier-field>
                     <span>Fornecedor</span>
-                    <strong data-detail="supplier">-</strong>
+                    <button type="button" class="beneficiamento-editable-value" data-supplier-trigger aria-label="Editar fornecedor" aria-haspopup="listbox" aria-expanded="false" title="Clique para editar">
+                        <strong data-detail="supplier">-</strong>
+                        <svg class="ui-icon beneficiamento-editable-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
+                    </button>
+                    <div class="beneficiamento-supplier-popover hidden" data-supplier-popover>
+                        <div class="beneficiamento-supplier-search">
+                            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+                            <input type="search" placeholder="Buscar fornecedor pelo nome..." autocomplete="off" aria-label="Buscar fornecedor" data-supplier-search>
+                        </div>
+                        <div class="beneficiamento-supplier-list" role="listbox" aria-label="Fornecedores" data-supplier-list></div>
+                        <p class="beneficiamento-supplier-message" data-supplier-message>Carregando fornecedores...</p>
+                    </div>
                 </div>
                 <div class="beneficiamento-detail-tile">
                     <span>Quantidade da Demanda</span>

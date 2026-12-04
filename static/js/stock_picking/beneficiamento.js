@@ -886,12 +886,18 @@
             actions.push(...createQualityActions(record));
         }
 
-        // Com divergência de peso o lote fica travado (no Odoo o action_create_batch
-        // também recusa): primeiro é preciso solicitar a correção do peso.
+        // Lote travado sem peso ou com divergência de peso (no Odoo o
+        // action_create_batch também recusa). Sem peso, o aviso é o do peso;
+        // com peso e divergência, primeiro é preciso solicitar a correção.
+        const missingWeight = !(Number(record.weight) > 0);
         const weightDivergence = Boolean(record.divergencia_peso_picking);
-        const lockHint = weightDivergence
-            ? (record.correctionRequested ? "Aguardando a correção do peso" : "Solicite a correção do peso primeiro")
-            : null;
+        const batchLocked = missingWeight || weightDivergence;
+        let lockHint = null;
+        if (missingWeight) {
+            lockHint = "É preciso adicionar o peso primeiro";
+        } else if (weightDivergence) {
+            lockHint = record.correctionRequested ? "Aguardando a correção do peso" : "Solicite a correção do peso primeiro";
+        }
 
         // Dois caminhos na mesma linha, separados por "ou".
         const batchRow = createElement("div", "beneficiamento-or-row");
@@ -900,7 +906,7 @@
                 label: "CRIAR LOTE",
                 icon: "package",
                 className: "validation-action",
-                disabled: weightDivergence,
+                disabled: batchLocked,
                 hint: lockHint,
                 onClick: () => createBatch(record),
             }),
@@ -909,7 +915,7 @@
                 label: "MISTURAR MATERIAL",
                 icon: "layers",
                 className: "package-action",
-                disabled: weightDivergence,
+                disabled: batchLocked,
                 hint: lockHint,
                 onClick: () => openSelectionModal("misturar", record),
             }),
@@ -1044,11 +1050,40 @@
         editor.form?.classList.toggle("hidden", !editing);
     }
 
+    // Cor da caixa de cada campo editável:
+    //   vermelho (is-empty) ... ainda não preenchido
+    //   amarelo (is-warning) .. peso com divergência, precisa de correção
+    //   verde (is-ok) ......... preenchido / peso sem divergência
+    function getFieldState(field, record) {
+        switch (field) {
+            case "weight":
+                if (!(Number(record.weight) > 0)) {
+                    return "empty";
+                }
+                return record.divergencia_peso_picking ? "warning" : "ok";
+            case "receivedQuantity":
+                return Number(record.receivedQuantity) > 0 ? "ok" : "empty";
+            case "volumes":
+                return Number(record.volumes) > 0 ? "ok" : "empty";
+            case "supplier":
+                return record.supplier_id ? "ok" : "empty";
+            default:
+                return null;
+        }
+    }
+
+    function setFieldState(tile, state) {
+        tile.classList.toggle("is-empty", state === "empty");
+        tile.classList.toggle("is-warning", state === "warning");
+        tile.classList.toggle("is-ok", state === "ok");
+    }
+
     function renderInlineFields(record) {
         const editable = canEditInlineFields(record);
 
         inlineEditors.forEach((editor) => {
             editor.tile.classList.toggle("is-editable", editable);
+            setFieldState(editor.tile, getFieldState(editor.field, record));
             if (editor.trigger) {
                 editor.trigger.disabled = !editable;
                 editor.trigger.title = editable ? "Clique para editar" : "Não pode mais ser alterado";
@@ -1056,6 +1091,16 @@
             // Qualquer atualização da tela encerra a edição em andamento.
             setInlineEditing(editor, false);
         });
+
+        if (supplierPicker.tile) {
+            supplierPicker.tile.classList.toggle("is-editable", editable);
+            setFieldState(supplierPicker.tile, getFieldState("supplier", record));
+            if (supplierPicker.trigger) {
+                supplierPicker.trigger.disabled = !editable;
+                supplierPicker.trigger.title = editable ? "Clique para escolher o fornecedor" : "Não pode mais ser alterado";
+            }
+            closeSupplierPicker({ focusTrigger: false });
+        }
     }
 
     function openInlineEdit(editor) {
@@ -1066,6 +1111,7 @@
 
         // Um campo em edição por vez.
         inlineEditors.forEach((other) => other !== editor && setInlineEditing(other, false));
+        closeSupplierPicker({ focusTrigger: false });
 
         editor.input.value = editor.config.inputValue(record);
         if (editor.unit) {
@@ -1123,6 +1169,186 @@
             editor.input?.focus();
         }
     }
+
+    /* =========================================================
+       FORNECEDOR — LISTA DE SELEÇÃO COM BUSCA
+       Clique no campo para abrir a lista de fornecedores (res.partner);
+       digite para filtrar pelo nome e escolha um para gravar no Odoo.
+    ========================================================= */
+
+    const supplierPicker = {
+        tile: elements.detailCard?.querySelector("[data-supplier-field]"),
+        trigger: elements.detailCard?.querySelector("[data-supplier-trigger]"),
+        popover: elements.detailCard?.querySelector("[data-supplier-popover]"),
+        search: elements.detailCard?.querySelector("[data-supplier-search]"),
+        list: elements.detailCard?.querySelector("[data-supplier-list]"),
+        message: elements.detailCard?.querySelector("[data-supplier-message]"),
+        requestSeq: 0,
+        debounceTimer: null,
+        open: false,
+    };
+
+    function setSupplierMessage(text) {
+        if (supplierPicker.message) {
+            supplierPicker.message.textContent = text || "";
+            supplierPicker.message.classList.toggle("hidden", !text);
+        }
+    }
+
+    function renderSupplierOptions(suppliers, limit) {
+        const record = detail.recordId ? inventory.getRecord(detail.recordId) : null;
+        const currentId = record?.supplier_id;
+
+        supplierPicker.list?.replaceChildren(
+            ...suppliers.map((supplier) => {
+                const selected = supplier.id === currentId;
+                const option = createElement("button", `beneficiamento-supplier-option${selected ? " is-selected" : ""}`);
+                option.type = "button";
+                option.setAttribute("role", "option");
+                option.setAttribute("aria-selected", String(selected));
+                option.append(createElement("span", "", supplier.name));
+                if (selected) {
+                    option.insertAdjacentHTML("beforeend", iconSvg("check"));
+                }
+                option.addEventListener("click", () => selectSupplier(supplier));
+                return option;
+            }),
+        );
+
+        if (!suppliers.length) {
+            setSupplierMessage("Nenhum fornecedor encontrado.");
+        } else if (limit && suppliers.length >= limit) {
+            setSupplierMessage(`Mostrando os ${limit} primeiros. Digite parte do nome para refinar.`);
+        } else {
+            setSupplierMessage("");
+        }
+    }
+
+    async function loadSuppliers(term) {
+        const seq = ++supplierPicker.requestSeq;
+        setSupplierMessage("Carregando fornecedores...");
+
+        try {
+            const data = await requestJson(
+                `/api/inventario/beneficiamentos/fornecedores?termo=${encodeURIComponent(term || "")}`,
+            );
+            // Ignora respostas antigas (o usuário continuou digitando).
+            if (seq !== supplierPicker.requestSeq || !supplierPicker.open) {
+                return;
+            }
+            renderSupplierOptions(Array.isArray(data?.suppliers) ? data.suppliers : [], data?.limit);
+        } catch (error) {
+            if (seq === supplierPicker.requestSeq) {
+                supplierPicker.list?.replaceChildren();
+                setSupplierMessage(error.message || "Não foi possível carregar os fornecedores.");
+            }
+        }
+    }
+
+    function openSupplierPicker() {
+        const record = detail.recordId ? inventory.getRecord(detail.recordId) : null;
+        if (!canEditInlineFields(record) || inventory.isActionInProgress() || !supplierPicker.popover) {
+            return;
+        }
+
+        inlineEditors.forEach((editor) => setInlineEditing(editor, false));
+
+        supplierPicker.open = true;
+        supplierPicker.popover.classList.remove("hidden");
+        supplierPicker.trigger?.setAttribute("aria-expanded", "true");
+        if (supplierPicker.search) {
+            supplierPicker.search.value = "";
+            supplierPicker.search.focus();
+        }
+        supplierPicker.list?.replaceChildren();
+        loadSuppliers("");
+    }
+
+    function closeSupplierPicker({ focusTrigger = true } = {}) {
+        if (!supplierPicker.open) {
+            return;
+        }
+        supplierPicker.open = false;
+        supplierPicker.requestSeq += 1;
+        window.clearTimeout(supplierPicker.debounceTimer);
+        supplierPicker.popover?.classList.add("hidden");
+        supplierPicker.trigger?.setAttribute("aria-expanded", "false");
+        if (focusTrigger) {
+            supplierPicker.trigger?.focus();
+        }
+    }
+
+    async function selectSupplier(supplier) {
+        const record = detail.recordId ? inventory.getRecord(detail.recordId) : null;
+        if (!record || inventory.isActionInProgress()) {
+            return;
+        }
+
+        if (supplier.id === record.supplier_id) {
+            closeSupplierPicker();
+            return;
+        }
+
+        try {
+            await inventory.runAction(async () => {
+                await requestJson(`/api/inventario/beneficiamentos/${record.id}/fornecedor`, {
+                    method: "POST",
+                    body: JSON.stringify({ fornecedor_id: supplier.id }),
+                });
+
+                closeSupplierPicker({ focusTrigger: false });
+                await reloadAfterAction();
+                inventory.showToast(`FORNECEDOR ALTERADO: ${supplier.name}`);
+            });
+        } catch (error) {
+            console.error("Erro ao gravar o fornecedor:", error);
+            inventory.showToast(error.message || "Não foi possível gravar o fornecedor.", "!");
+        }
+    }
+
+    supplierPicker.trigger?.addEventListener("click", () => {
+        if (supplierPicker.open) {
+            closeSupplierPicker();
+        } else {
+            openSupplierPicker();
+        }
+    });
+
+    supplierPicker.search?.addEventListener("input", () => {
+        window.clearTimeout(supplierPicker.debounceTimer);
+        const term = supplierPicker.search.value;
+        supplierPicker.debounceTimer = window.setTimeout(() => loadSuppliers(term), 250);
+    });
+
+    supplierPicker.popover?.addEventListener("keydown", (event) => {
+        const options = [...(supplierPicker.list?.querySelectorAll(".beneficiamento-supplier-option") || [])];
+        const index = options.indexOf(document.activeElement);
+
+        if (event.key === "Escape") {
+            event.preventDefault();
+            closeSupplierPicker();
+        } else if (event.key === "ArrowDown" && options.length) {
+            event.preventDefault();
+            options[Math.min(index + 1, options.length - 1)].focus();
+        } else if (event.key === "ArrowUp" && options.length) {
+            event.preventDefault();
+            if (index <= 0) {
+                supplierPicker.search?.focus();
+            } else {
+                options[index - 1].focus();
+            }
+        } else if (event.key === "Enter" && document.activeElement === supplierPicker.search && options.length === 1) {
+            // Busca com um único resultado: Enter escolhe direto.
+            event.preventDefault();
+            options[0].click();
+        }
+    });
+
+    document.addEventListener("click", (event) => {
+        if (supplierPicker.open && supplierPicker.tile && !supplierPicker.tile.contains(event.target)) {
+            closeSupplierPicker({ focusTrigger: false });
+        }
+    });
 
     elements.detailCard?.querySelectorAll("[data-inline-field]").forEach((tile) => {
         const config = INLINE_FIELDS[tile.dataset.inlineField];
