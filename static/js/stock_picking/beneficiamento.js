@@ -94,16 +94,6 @@
         selectionSubmit: document.getElementById("supplierItemsSubmit"),
         selectionWeightWarning: document.getElementById("supplierItemsWeightWarning"),
         selectionWeightWarningList: document.getElementById("supplierItemsWeightWarningList"),
-        weightForm: document.getElementById("weightForm"),
-        weightInfo: document.getElementById("weightModalInfo"),
-        weightInput: document.getElementById("weightInput"),
-        doneQuantityInput: document.getElementById("doneQuantityInput"),
-        doneQuantityUnit: document.getElementById("doneQuantityUnit"),
-        doneQuantityHint: document.getElementById("doneQuantityHint"),
-        weightSupplierHint: document.getElementById("weightSupplierHint"),
-        volumesForm: document.getElementById("volumesForm"),
-        volumesInfo: document.getElementById("volumesModalInfo"),
-        volumesInput: document.getElementById("volumesInput"),
         printOptionsForm: document.getElementById("printOptionsForm"),
         printOptionsInfo: document.getElementById("printOptionsInfo"),
         printOptionReport: document.getElementById("printOptionReport"),
@@ -805,7 +795,7 @@
                         className: "validation-action",
                         wide: true,
                         hint: `Rascunho da fatura criado${record.invoiceName ? ` • ${record.invoiceName}` : ""}`,
-                        onClick: () => openInvoiceDraftModal(record.odooUrl),
+                        onClick: () => openInvoiceDraftModal(record.invoiceUrl || record.odooUrl),
                     })
                     : createDetailAction({
                         label: "CRIAR RASCUNHO DA FATURA",
@@ -887,26 +877,10 @@
             return;
         }
 
-        // 1. Sem lote: peso, volume, alerta (só na Montagem de Carga, como no
-        // Odoo) e, por último, CRIAR LOTE ou MISTURAR MATERIAL.
-        const actions = [
-            createDetailAction({
-                label: "ADICIONAR PESO",
-                icon: "scale",
-                className: "photo-action",
-                wide: true,
-                hint: Number(record.weight) > 0 ? `Atual: ${formatNumber(record.weight, " kg")}` : null,
-                onClick: () => openWeightModal(record),
-            }),
-            createDetailAction({
-                label: "ADICIONAR VOLUME",
-                icon: "package",
-                className: "package-action",
-                wide: true,
-                hint: Number(record.volumes) > 0 ? `Atual: ${formatVolumes(record.volumes)}` : null,
-                onClick: () => openVolumesModal(record),
-            }),
-        ];
+        // 1. Sem lote: alerta (só na Montagem de Carga, como no Odoo) e, por
+        // último, CRIAR LOTE ou MISTURAR MATERIAL. Peso e volumes são editados
+        // direto nos campos da tela.
+        const actions = [];
 
         if (Number(record.stageId) === QUALITY_ALERT_STAGE_ID) {
             actions.push(...createQualityActions(record));
@@ -964,6 +938,8 @@
         elements.detailCard.querySelector(":scope > .card-tabs")?.remove();
         elements.detailCard.prepend(createPickingTabs(record));
 
+        renderInlineFields(record);
+
         setDetailText("reference", record.reference);
         setDetailText("deliveryDate", formatDate(record.deliveryDate));
         setDetailText("pickingName", record.pickingName);
@@ -1008,6 +984,174 @@
 
         renderDetailActions(record);
     }
+
+    /* =========================================================
+       CAMPOS EDITÁVEIS (quantidade concluída, peso e volumes)
+       Clique no valor para editar; Enter (ou ✓) grava no Odoo e
+       Esc (ou ✕) cancela. Só até gerar o relatório.
+    ========================================================= */
+
+    const INLINE_FIELDS = {
+        receivedQuantity: {
+            endpoint: (record) => `/api/inventario/beneficiamentos/${record.id}/quantidade-concluida`,
+            payload: (value) => ({ qtd_concluida: value }),
+            current: (record) => Number(record.receivedQuantity) || 0,
+            inputValue: (record) => String(Number(record.receivedQuantity) || 0),
+            unit: (record) => record.uom || "UN",
+            validate: (value) => (value >= 0 ? null : "Informe uma quantidade concluída válida."),
+            successMessage: (value, record) => `QUANTIDADE CONCLUÍDA ATUALIZADA: ${formatUnitQuantity(value, record)}`,
+            errorMessage: "Não foi possível gravar a quantidade concluída.",
+        },
+        // Gravar o peso move o registro para a Montagem de Carga e, sem fornecedor,
+        // preenche o do último envio do tratamento (regra do onchange do Odoo).
+        weight: {
+            endpoint: (record) => `/api/inventario/beneficiamentos/${record.id}/peso`,
+            payload: (value) => ({ peso: value }),
+            current: (record) => Number(record.weight) || 0,
+            inputValue: (record) => (Number(record.weight) > 0 ? String(record.weight) : ""),
+            unit: () => "kg",
+            validate: (value) => (value > 0 ? null : "Informe um peso maior que zero."),
+            successMessage: (value, record, data) => (data?.supplier_suggested && data?.supplier
+                ? `PESO REGISTRADO • FORNECEDOR ${data.supplier}`
+                : `PESO ATUALIZADO: ${formatNumber(value, " kg")}`),
+            errorMessage: "Não foi possível gravar o peso.",
+        },
+        volumes: {
+            endpoint: (record) => `/api/inventario/beneficiamentos/${record.id}/volumes`,
+            payload: (value) => ({ volumes: value }),
+            current: (record) => Number(record.volumes) || 0,
+            inputValue: (record) => (Number(record.volumes) > 0 ? String(record.volumes) : ""),
+            unit: () => "vol.",
+            validate: (value) => (Number.isInteger(value) && value > 0
+                ? null
+                : "Informe uma quantidade inteira de volumes maior que zero."),
+            successMessage: (value) => `${formatVolumes(value).toUpperCase()} REGISTRADOS`,
+            errorMessage: "Não foi possível gravar os volumes.",
+        },
+    };
+
+    const inlineEditors = [];
+
+    function canEditInlineFields(record) {
+        return Boolean(record)
+            && Number(record.stageId) !== RELEASED_STAGE_ID
+            && !record.report_id
+            && !record.correctionRequested;
+    }
+
+    function setInlineEditing(editor, editing) {
+        editor.trigger?.classList.toggle("hidden", editing);
+        editor.form?.classList.toggle("hidden", !editing);
+    }
+
+    function renderInlineFields(record) {
+        const editable = canEditInlineFields(record);
+
+        inlineEditors.forEach((editor) => {
+            editor.tile.classList.toggle("is-editable", editable);
+            if (editor.trigger) {
+                editor.trigger.disabled = !editable;
+                editor.trigger.title = editable ? "Clique para editar" : "Não pode mais ser alterado";
+            }
+            // Qualquer atualização da tela encerra a edição em andamento.
+            setInlineEditing(editor, false);
+        });
+    }
+
+    function openInlineEdit(editor) {
+        const record = detail.recordId ? inventory.getRecord(detail.recordId) : null;
+        if (!canEditInlineFields(record) || inventory.isActionInProgress() || !editor.input) {
+            return;
+        }
+
+        // Um campo em edição por vez.
+        inlineEditors.forEach((other) => other !== editor && setInlineEditing(other, false));
+
+        editor.input.value = editor.config.inputValue(record);
+        if (editor.unit) {
+            editor.unit.textContent = editor.config.unit(record);
+        }
+
+        setInlineEditing(editor, true);
+        editor.input.focus();
+        editor.input.select();
+    }
+
+    function cancelInlineEdit(editor) {
+        setInlineEditing(editor, false);
+        editor.trigger?.focus();
+    }
+
+    async function saveInlineEdit(event, editor) {
+        event.preventDefault();
+
+        const record = detail.recordId ? inventory.getRecord(detail.recordId) : null;
+        if (!record || inventory.isActionInProgress()) {
+            return;
+        }
+
+        const rawValue = editor.input?.value.trim() ?? "";
+        const value = Number(rawValue);
+        const invalid = rawValue === "" || !Number.isFinite(value)
+            ? "Informe um valor válido."
+            : editor.config.validate(value);
+        if (invalid) {
+            inventory.showToast(invalid, "!");
+            editor.input?.focus();
+            return;
+        }
+
+        // Sem alteração: só fecha a edição.
+        if (value === editor.config.current(record)) {
+            cancelInlineEdit(editor);
+            return;
+        }
+
+        try {
+            await inventory.runAction(async () => {
+                const data = await requestJson(editor.config.endpoint(record), {
+                    method: "POST",
+                    body: JSON.stringify(editor.config.payload(value)),
+                });
+
+                await reloadAfterAction();
+                inventory.showToast(editor.config.successMessage(value, record, data));
+            });
+        } catch (error) {
+            console.error(`Erro ao gravar o campo ${editor.field}:`, error);
+            inventory.showToast(error.message || editor.config.errorMessage, "!");
+            editor.input?.focus();
+        }
+    }
+
+    elements.detailCard?.querySelectorAll("[data-inline-field]").forEach((tile) => {
+        const config = INLINE_FIELDS[tile.dataset.inlineField];
+        if (!config) {
+            return;
+        }
+
+        const editor = {
+            field: tile.dataset.inlineField,
+            config,
+            tile,
+            trigger: tile.querySelector("[data-inline-trigger]"),
+            form: tile.querySelector("[data-inline-form]"),
+            input: tile.querySelector("[data-inline-input]"),
+            unit: tile.querySelector("[data-inline-unit]"),
+            cancel: tile.querySelector("[data-inline-cancel]"),
+        };
+        inlineEditors.push(editor);
+
+        editor.trigger?.addEventListener("click", () => openInlineEdit(editor));
+        editor.form?.addEventListener("submit", (event) => saveInlineEdit(event, editor));
+        editor.cancel?.addEventListener("click", () => cancelInlineEdit(editor));
+        editor.input?.addEventListener("keydown", (event) => {
+            if (event.key === "Escape") {
+                event.preventDefault();
+                cancelInlineEdit(editor);
+            }
+        });
+    });
 
     elements.detailBack?.addEventListener("click", () => {
         if (inventory.isActionInProgress()) {
@@ -1094,168 +1238,6 @@
             inventory.showToast(error.message || "Não foi possível criar o lote.", "!");
         }
     }
-
-    /* =========================================================
-       ADICIONAR PESO
-       Grava peso e quantidade concluída; o Odoo move o registro
-       para a Montagem de Carga.
-    ========================================================= */
-
-    const forms = {
-        weightRecord: null,
-        volumesRecord: null,
-    };
-
-    function openWeightModal(record) {
-        forms.weightRecord = record;
-        elements.weightForm?.reset();
-
-        if (elements.weightInfo) {
-            elements.weightInfo.textContent = [record.reference, record.productSend].filter(Boolean).join(" • ");
-        }
-
-        if (elements.weightInput) {
-            elements.weightInput.value = Number(record.weight) > 0 ? String(record.weight) : "";
-        }
-
-        // Sem quantidade concluída, sugere a demanda (o mais comum no retorno).
-        const doneQuantity = Number(record.receivedQuantity) > 0
-            ? record.receivedQuantity
-            : record.expectedQuantity;
-        if (elements.doneQuantityInput) {
-            elements.doneQuantityInput.value = Number(doneQuantity) > 0 ? String(doneQuantity) : "";
-        }
-        if (elements.doneQuantityUnit) {
-            elements.doneQuantityUnit.textContent = `(${record.uom || "UN"})`;
-        }
-        if (elements.doneQuantityHint) {
-            elements.doneQuantityHint.textContent =
-                `Demanda: ${formatUnitQuantity(record.expectedQuantity, record)}`;
-        }
-
-        // Mesma regra do onchange do Odoo ao informar o peso.
-        if (elements.weightSupplierHint) {
-            elements.weightSupplierHint.textContent = record.supplier
-                ? ""
-                : "Este picking ainda não tem fornecedor. Ao salvar, será usado o fornecedor do último envio deste tratamento.";
-            elements.weightSupplierHint.classList.toggle("hidden", Boolean(record.supplier));
-        }
-
-        window.AppUI.openModal("weightModal");
-        window.setTimeout(() => elements.weightInput?.focus(), 50);
-    }
-
-    async function submitWeight(event) {
-        event.preventDefault();
-
-        const record = forms.weightRecord;
-        if (!record || inventory.isActionInProgress()) {
-            return;
-        }
-
-        const weight = Number(elements.weightInput?.value);
-        const doneQuantityValue = elements.doneQuantityInput?.value.trim();
-        const doneQuantity = doneQuantityValue === "" ? null : Number(doneQuantityValue);
-
-        if (!(weight > 0)) {
-            inventory.showToast("Informe um peso maior que zero.", "!");
-            elements.weightInput?.focus();
-            return;
-        }
-
-        if (doneQuantity !== null && !(doneQuantity >= 0)) {
-            inventory.showToast("Informe uma quantidade concluída válida.", "!");
-            elements.doneQuantityInput?.focus();
-            return;
-        }
-
-        try {
-            await inventory.runAction(async () => {
-                const data = await requestJson(
-                    `/api/inventario/beneficiamentos/${record.id}/peso`,
-                    {
-                        method: "POST",
-                        body: JSON.stringify({ peso: weight, qtd_concluida: doneQuantity }),
-                    },
-                );
-
-                window.AppUI.closeModal("weightModal");
-                await reloadAfterAction();
-                inventory.showToast(
-                    data.supplier_suggested && data.supplier
-                        ? `PESO REGISTRADO • FORNECEDOR ${data.supplier}`
-                        : "PESO REGISTRADO COM SUCESSO",
-                );
-            });
-        } catch (error) {
-            console.error("Erro ao registrar o peso:", error);
-            inventory.showToast(error.message || "Não foi possível registrar o peso.", "!");
-        }
-    }
-
-    elements.weightForm?.addEventListener("submit", submitWeight);
-
-    /* =========================================================
-       ADICIONAR VOLUME
-    ========================================================= */
-
-    function openVolumesModal(record) {
-        forms.volumesRecord = record;
-
-        if (elements.volumesInfo) {
-            elements.volumesInfo.textContent = [record.reference, record.productSend].filter(Boolean).join(" • ");
-        }
-        if (elements.volumesInput) {
-            elements.volumesInput.value = String(Number(record.volumes) > 0 ? record.volumes : 1);
-        }
-
-        window.AppUI.openModal("volumesModal");
-        window.setTimeout(() => elements.volumesInput?.select(), 50);
-    }
-
-    document.querySelectorAll("[data-volumes-step]").forEach((button) => {
-        button.addEventListener("click", () => {
-            if (!elements.volumesInput) {
-                return;
-            }
-            const current = Math.trunc(Number(elements.volumesInput.value)) || 0;
-            elements.volumesInput.value = String(Math.max(1, current + Number(button.dataset.volumesStep)));
-        });
-    });
-
-    async function submitVolumes(event) {
-        event.preventDefault();
-
-        const record = forms.volumesRecord;
-        if (!record || inventory.isActionInProgress()) {
-            return;
-        }
-
-        const volumes = Number(elements.volumesInput?.value);
-        if (!Number.isInteger(volumes) || volumes <= 0) {
-            inventory.showToast("Informe uma quantidade inteira de volumes maior que zero.", "!");
-            elements.volumesInput?.focus();
-            return;
-        }
-
-        try {
-            await inventory.runAction(async () => {
-                await requestJson(
-                    `/api/inventario/beneficiamentos/${record.id}/volumes`,
-                    { method: "POST", body: JSON.stringify({ volumes }) },
-                );
-
-                window.AppUI.closeModal("volumesModal");
-                await reloadAfterAction();
-                inventory.showToast(`${formatVolumes(volumes).toUpperCase()} REGISTRADOS`);
-            });
-        } catch (error) {
-            console.error("Erro ao registrar os volumes:", error);
-            inventory.showToast(error.message || "Não foi possível registrar os volumes.", "!");
-        }
-    }
-
-    elements.volumesForm?.addEventListener("submit", submitVolumes);
 
     /* =========================================================
        IMPRIMIR ETIQUETA
@@ -1602,8 +1584,8 @@
         items: [],
         supplierId: null,
         selectedIds: new Set(),
-        // Misturar: pickings do mesmo fornecedor e tratamento ainda sem peso.
-        // Enquanto houver algum, a mistura fica bloqueada.
+        // Misturar: pickings do mesmo fornecedor e tratamento ainda sem peso
+        // (só para o texto do aviso; eles não entram na lista).
         pendingWeight: [],
     };
 
@@ -1639,12 +1621,16 @@
         }
 
         if (elements.selectionSubmit) {
-            elements.selectionSubmit.disabled =
-                !selection.supplierId || count === 0 || selection.pendingWeight.length > 0;
+            elements.selectionSubmit.disabled = !selection.supplierId || count === 0;
         }
     }
 
-    function renderWeightWarning() {
+    // Aviso do Misturar Material: só aparece quando o picking aberto é o único
+    // item da lista (não há outro do mesmo fornecedor e tratamento com peso).
+    function renderWeightWarning(visibleItems) {
+        const onlyCurrent = selection.mode === "misturar"
+            && visibleItems.length === 1
+            && visibleItems[0].current;
         const pending = selection.pendingWeight;
 
         if (elements.selectionWeightWarningList) {
@@ -1652,7 +1638,9 @@
                 .map((item) => (item.pickingName ? `${item.reference} (${item.pickingName})` : item.reference))
                 .join(", ");
         }
-        elements.selectionWeightWarning?.classList.toggle("hidden", pending.length === 0);
+        elements.selectionWeightWarningList?.previousElementSibling?.classList.toggle("hidden", pending.length === 0);
+        elements.selectionWeightWarningList?.classList.toggle("hidden", pending.length === 0);
+        elements.selectionWeightWarning?.classList.toggle("hidden", !onlyCurrent);
     }
 
     function renderSelectionItems() {
@@ -1697,6 +1685,7 @@
             elements.selectionItemsEmpty.classList.toggle("hidden", items.length > 0);
         }
 
+        renderWeightWarning(items);
         updateSelectionSubmit();
     }
 
@@ -1779,8 +1768,8 @@
                 selection.pendingWeight = mode === "misturar" && Array.isArray(data.pending_weight)
                     ? data.pending_weight
                     : [];
-                renderWeightWarning();
 
+                // O picking aberto já vem marcado (e no topo, pela ordem do backend).
                 selectSelectionSupplier(currentSupplier ? currentSupplier.id : null);
                 renderSelectionSuppliers();
 
@@ -1796,11 +1785,6 @@
         event.preventDefault();
 
         const config = SELECTION_MODES[selection.mode];
-        if (selection.pendingWeight.length > 0) {
-            inventory.showToast("Para misturar material é necessário preencher o peso de todos os pickings antes de misturar o material.", "!");
-            return;
-        }
-
         if (!config || inventory.isActionInProgress() || !selection.supplierId || selection.selectedIds.size === 0) {
             return;
         }

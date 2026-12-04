@@ -201,9 +201,24 @@ class InventoryBeneficiamentoService(InventoryService):
                 "invoiceId": many2one(beneficiamento.get("invoice_id"))[0],
                 "invoiceName": many2one(beneficiamento.get("invoice_id"))[1],
                 "odooUrl": InventoryBeneficiamentoService.odoo_record_url(beneficiamento["id"]),
+                "invoiceUrl": None,
                 # O kanban não tem conclusão: o registro só muda de coluna.
                 "validated": False,
             })
+
+        # Rascunho da fatura (account.move) de quem já está Liberado Para Faturar,
+        # ligado ao picking pelo campo ref.
+        released = [record for record in records if record["stageId"] == InventoryBeneficiamentoService.RELEASED_STAGE_ID]
+        if released:
+            invoices = InventoryBeneficiamentoService._find_invoices_by_ref(
+                client,
+                [ref for record in released for ref in (record["pickingName"], record["report_name"])],
+            )
+            for record in released:
+                invoice = invoices.get(record["pickingName"]) or invoices.get(record["report_name"])
+                if invoice:
+                    record["invoiceId"], record["invoiceName"] = invoice
+                    record["invoiceUrl"] = InventoryBeneficiamentoService.invoice_url(invoice[0])
 
         return {
             "picking_type_id": picking_type_id,
@@ -343,23 +358,49 @@ class InventoryBeneficiamentoService(InventoryService):
     @staticmethod
     def list_mix_options(client: OdooClient, beneficiamento_id: int) -> Dict[str, Any]:
         """
-        Opções do modal "Misturar Material", mais os beneficiamentos do mesmo
-        fornecedor e tratamento que ainda estão sem peso ("pending_weight").
-        Enquanto houver algum, a mistura fica bloqueada no app: todos os
-        pickings precisam ter peso antes de misturar.
+        Opções do modal "Misturar Material". Só entram beneficiamentos do mesmo
+        fornecedor e do mesmo tratamento do picking aberto que já têm peso; o
+        picking aberto vem sempre em primeiro (e marcado no app).
+
+        "pending_weight" lista os do mesmo fornecedor e tratamento ainda sem
+        peso: o app mostra o aviso quando só o picking aberto está na lista.
         """
-        options = InventoryBeneficiamentoService._list_selection_options(client, beneficiamento_id, require_batch=False)
-        options["pending_weight"] = InventoryBeneficiamentoService._list_pending_weight(client, beneficiamento_id)
+        cls = InventoryBeneficiamentoService
+        record = cls._read_one(
+            client,
+            beneficiamento_id,
+            ["fornecedor_subcontratacao_id", "subcontratacao_id"],
+            "Não foi possível consultar os itens do beneficiamento.",
+        )
+        supplier_id = cls._many2one(record.get("fornecedor_subcontratacao_id"))[0]
+        treatment_id = cls._many2one(record.get("subcontratacao_id"))[0]
+
+        if supplier_id and treatment_id:
+            same_group = [
+                ("fornecedor_subcontratacao_id", "=", supplier_id),
+                ("subcontratacao_id", "=", treatment_id),
+                ("peso", ">", 0),
+            ]
+        else:
+            # Sem fornecedor ou tratamento não há com quem misturar: só o picking aberto.
+            same_group = [("id", "=", beneficiamento_id)]
+
+        options = cls._list_selection_options(
+            client,
+            beneficiamento_id,
+            require_batch=False,
+            extra_domain=same_group,
+            current_first=True,
+        )
+        options["pending_weight"] = cls._list_pending_weight(client, supplier_id, treatment_id)
         return options
 
     @staticmethod
-    def _list_pending_weight(client: OdooClient, beneficiamento_id: int) -> List[Dict[str, Any]]:
+    def _list_pending_weight(client: OdooClient, supplier_id: Optional[int], treatment_id: Optional[int]) -> List[Dict[str, Any]]:
+        """Beneficiamentos do mesmo fornecedor e tratamento ainda sem peso."""
         cls = InventoryBeneficiamentoService
         default_message = "Não foi possível consultar os pickings sem peso."
 
-        record = cls._read_one(client, beneficiamento_id, ["fornecedor_subcontratacao_id", "subcontratacao_id"], default_message)
-        supplier_id = cls._many2one(record.get("fornecedor_subcontratacao_id"))[0]
-        treatment_id = cls._many2one(record.get("subcontratacao_id"))[0]
         if not supplier_id or not treatment_id:
             return []
 
@@ -395,13 +436,21 @@ class InventoryBeneficiamentoService(InventoryService):
         return InventoryBeneficiamentoService._list_selection_options(client, beneficiamento_id, require_batch=True)
 
     @staticmethod
-    def _list_selection_options(client: OdooClient, beneficiamento_id: int, require_batch: bool) -> Dict[str, Any]:
+    def _list_selection_options(
+        client: OdooClient,
+        beneficiamento_id: int,
+        require_batch: bool,
+        extra_domain: Optional[List[Tuple[str, str, Any]]] = None,
+        current_first: bool = False,
+    ) -> Dict[str, Any]:
         domain = [
             ("stage_id", "=", InventoryBeneficiamentoService.MIX_STAGE_ID),
             ("report_id", "=", False),
         ]
         if require_batch:
             domain.append(("batch_id", "!=", False))
+        if extra_domain:
+            domain.extend(extra_domain)
 
         try:
             candidates = client.execute(
@@ -454,6 +503,10 @@ class InventoryBeneficiamentoService(InventoryService):
                 "volumes": number(candidate.get("volumes")),
                 "batch_name": many2one(candidate.get("batch_id"))[1],
             })
+
+        if current_first:
+            # O picking aberto sempre no topo da lista (sort estável mantém o resto).
+            items.sort(key=lambda item: not item["current"])
 
         return {
             "beneficiamento_id": beneficiamento_id,
@@ -664,6 +717,24 @@ class InventoryBeneficiamentoService(InventoryService):
             raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=default_message) from error
 
     ####################################
+    #  CAMPOS EDITÁVEIS (peso, volumes, quantidade concluída)
+    ####################################
+    #
+    #  Só podem mudar enquanto não há relatório e o registro não foi
+    #  concluído: depois disso os valores já foram usados no relatório
+    #  (subcontratado.consolidado) e na validação do picking.
+    #
+    ####################################
+    @staticmethod
+    def _ensure_editable(record: Dict[str, Any], message: str) -> None:
+        stage_id = InventoryBeneficiamentoService._many2one(record.get("stage_id"))[0]
+        if stage_id == InventoryBeneficiamentoService.RELEASED_STAGE_ID or record.get("report_id"):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=message,
+            )
+
+    ####################################
     #  ADICIONAR PESO
     ####################################
     #
@@ -703,9 +774,12 @@ class InventoryBeneficiamentoService(InventoryService):
         record = InventoryBeneficiamentoService._read_one(
             client,
             beneficiamento_id,
-            ["fornecedor_subcontratacao_id", "subcontratacao_id"],
+            ["fornecedor_subcontratacao_id", "subcontratacao_id", "stage_id", "report_id"],
             default_message,
         )
+        # Gravar "peso" move o registro para a Montagem de Carga no Odoo:
+        # depois do relatório isso desfaria o estágio.
+        InventoryBeneficiamentoService._ensure_editable(record, "O peso não pode ser alterado depois de gerar o relatório.")
 
         vals: Dict[str, Any] = {"peso": weight}
         if done_quantity is not None:
@@ -736,16 +810,35 @@ class InventoryBeneficiamentoService(InventoryService):
         }
 
     ####################################
+    #  QUANTIDADE CONCLUÍDA (campo editável)
+    ####################################
+    #
+    #  Grava qtd_concluida no beneficiamento. Só enquanto não há relatório
+    #  e o registro não foi concluído: depois disso a quantidade já foi usada
+    #  no relatório (subcontratado.consolidado) e na validação do picking.
+    #
+    ####################################
+    @staticmethod
+    def update_done_quantity(client: OdooClient, beneficiamento_id: int, done_quantity: float) -> Dict[str, Any]:
+        cls = InventoryBeneficiamentoService
+        default_message = "Não foi possível gravar a quantidade concluída no Odoo."
+
+        record = cls._read_one(client, beneficiamento_id, ["stage_id", "report_id"], default_message)
+        cls._ensure_editable(record, "A quantidade concluída não pode ser alterada depois de gerar o relatório.")
+
+        cls._write(client, beneficiamento_id, {"qtd_concluida": done_quantity}, default_message)
+        return {"success": True, "beneficiamento_id": beneficiamento_id, "qtd_concluida": done_quantity}
+
+    ####################################
     #  ADICIONAR VOLUME
     ####################################
     @staticmethod
     def add_volumes(client: OdooClient, beneficiamento_id: int, volumes: int) -> Dict[str, Any]:
-        InventoryBeneficiamentoService._write(
-            client,
-            beneficiamento_id,
-            {"volumes": volumes},
-            "Não foi possível gravar os volumes no Odoo.",
-        )
+        default_message = "Não foi possível gravar os volumes no Odoo."
+        record = InventoryBeneficiamentoService._read_one(client, beneficiamento_id, ["stage_id", "report_id"], default_message)
+        InventoryBeneficiamentoService._ensure_editable(record, "Os volumes não podem ser alterados depois de gerar o relatório.")
+
+        InventoryBeneficiamentoService._write(client, beneficiamento_id, {"volumes": volumes}, default_message)
         return {"success": True, "beneficiamento_id": beneficiamento_id, "volumes": volumes}
 
     ####################################
@@ -1042,6 +1135,50 @@ class InventoryBeneficiamentoService(InventoryService):
         )
 
     ####################################
+    #  RASCUNHO DA FATURA PELO CAMPO "ref"
+    ####################################
+    #
+    #  A fatura (account.move) é ligada ao picking pelo campo ref. A busca
+    #  aceita o nome do picking de origem e o nome do relatório do
+    #  beneficiamento (report_id) e fica com a fatura mais recente de cada ref.
+    #
+    ####################################
+    INVOICE_MODEL = "account.move"
+
+    @staticmethod
+    def invoice_url(move_id: int) -> str:
+        """Link do formulário da fatura no Odoo (mesmos menu e empresas do beneficiamento)."""
+        cls = InventoryBeneficiamentoService
+        return (
+            f"{settings.ODOO_URL.rstrip('/')}/web#id={move_id}"
+            f"&cids={cls.ODOO_FORM_COMPANY_IDS}&menu_id={cls.ODOO_FORM_MENU_ID}"
+            f"&model={cls.INVOICE_MODEL}&view_type=form"
+        )
+
+    @staticmethod
+    def _find_invoices_by_ref(client: OdooClient, refs: List[Optional[str]]) -> Dict[str, Tuple[int, Optional[str]]]:
+        refs = list(dict.fromkeys(ref for ref in refs if ref))
+        if not refs:
+            return {}
+
+        try:
+            moves = client.execute(
+                InventoryBeneficiamentoService.INVOICE_MODEL,
+                "search_read",
+                [("ref", "in", refs)],
+                fields=["ref", "name"],
+                order="id desc",
+            )
+        except (OSError, xmlrpc.client.Error) as error:
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Não foi possível consultar o rascunho da fatura.") from error
+
+        invoices: Dict[str, Tuple[int, Optional[str]]] = {}
+        for move in moves:
+            # Ordem decrescente: a primeira de cada ref é a mais recente.
+            invoices.setdefault(move.get("ref"), (move["id"], move.get("name") or None))
+        return invoices
+
+    ####################################
     #  CRIAR RASCUNHO DA FATURA
     ####################################
     #
@@ -1068,15 +1205,24 @@ class InventoryBeneficiamentoService(InventoryService):
         cls = InventoryBeneficiamentoService
         default_message = "Não foi possível criar o rascunho da fatura no Odoo."
 
-        record = cls._read_one(client, beneficiamento_id, ["stage_id", "picking_origem_id", "invoice_id"], default_message)
+        record = cls._read_one(client, beneficiamento_id, ["stage_id", "picking_origem_id", "report_id", "invoice_id"], default_message)
         stage_id = cls._many2one(record.get("stage_id"))[0]
-        picking_id = cls._many2one(record.get("picking_origem_id"))[0]
+        picking_id, picking_name = cls._many2one(record.get("picking_origem_id"))
+        report_name = cls._many2one(record.get("report_id"))[1]
         invoice_id, invoice_name = cls._many2one(record.get("invoice_id"))
 
         if stage_id != cls.RELEASED_STAGE_ID:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="O rascunho da fatura só pode ser criado em Liberado Para Faturar.")
         if not picking_id:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Este beneficiamento não possui picking de origem.")
+
+        def find_invoice() -> Optional[Tuple[int, Optional[str]]]:
+            invoices = cls._find_invoices_by_ref(client, [picking_name, report_name])
+            return invoices.get(picking_name) or invoices.get(report_name)
+
+        existing = find_invoice()
+        if existing:
+            invoice_id, invoice_name = existing
         if invoice_id:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"O rascunho da fatura já foi criado ({invoice_name or invoice_id}).")
 
@@ -1110,8 +1256,14 @@ class InventoryBeneficiamentoService(InventoryService):
         except (OSError, xmlrpc.client.Error) as error:
             raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=default_message) from error
 
-        record = cls._read_one(client, beneficiamento_id, ["invoice_id"], default_message)
-        invoice_id, invoice_name = cls._many2one(record.get("invoice_id"))
+        # Link do rascunho da fatura (account.move ligado ao picking pelo ref).
+        # Se não for encontrado, o link cai no beneficiamento.
+        invoice = find_invoice()
+        if invoice:
+            invoice_id, invoice_name = invoice
+        else:
+            record = cls._read_one(client, beneficiamento_id, ["invoice_id"], default_message)
+            invoice_id, invoice_name = cls._many2one(record.get("invoice_id"))
 
         return {
             "success": True,
@@ -1119,7 +1271,8 @@ class InventoryBeneficiamentoService(InventoryService):
             "picking_id": picking_id,
             "invoice_id": invoice_id,
             "invoice_name": invoice_name,
-            "odoo_url": cls.odoo_record_url(beneficiamento_id),
+            "invoice_found": bool(invoice),
+            "odoo_url": cls.invoice_url(invoice[0]) if invoice else cls.odoo_record_url(beneficiamento_id),
         }
 
     ####################################

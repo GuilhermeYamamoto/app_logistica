@@ -124,17 +124,57 @@
                     <span>Quantidade da Demanda</span>
                     <strong data-detail="expectedQuantity">-</strong>
                 </div>
-                <div class="beneficiamento-detail-tile">
+                <!-- Campos editáveis (quantidade concluída, peso e volumes): clique no valor para alterar no Odoo -->
+                <div class="beneficiamento-detail-tile beneficiamento-editable-tile" data-detail-tile="receivedQuantity" data-inline-field="receivedQuantity">
                     <span>Quantidade Concluída</span>
-                    <strong data-detail="receivedQuantity">-</strong>
+                    <button type="button" class="beneficiamento-editable-value" data-inline-trigger aria-label="Editar quantidade concluída" title="Clique para editar">
+                        <strong data-detail="receivedQuantity">-</strong>
+                        <svg class="ui-icon beneficiamento-editable-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
+                    </button>
+                    <form class="beneficiamento-inline-form hidden" data-inline-form novalidate>
+                        <input type="number" inputmode="decimal" min="0" step="any" aria-label="Quantidade Concluída" data-inline-input>
+                        <small class="beneficiamento-inline-unit" data-inline-unit>-</small>
+                        <button type="submit" class="beneficiamento-inline-button beneficiamento-inline-save" aria-label="Salvar" title="Salvar (Enter)">
+                            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 7"/></svg>
+                        </button>
+                        <button type="button" class="beneficiamento-inline-button beneficiamento-inline-cancel" aria-label="Cancelar edição" title="Cancelar (Esc)" data-inline-cancel>
+                            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                        </button>
+                    </form>
                 </div>
-                <div class="beneficiamento-detail-tile" data-detail-tile="weight">
+                <div class="beneficiamento-detail-tile beneficiamento-editable-tile" data-detail-tile="weight" data-inline-field="weight">
                     <span>Peso</span>
-                    <strong data-detail="weight">-</strong>
+                    <button type="button" class="beneficiamento-editable-value" data-inline-trigger aria-label="Editar peso" title="Clique para editar">
+                        <strong data-detail="weight">-</strong>
+                        <svg class="ui-icon beneficiamento-editable-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
+                    </button>
+                    <form class="beneficiamento-inline-form hidden" data-inline-form novalidate>
+                        <input type="number" inputmode="decimal" min="0" step="0.001" aria-label="Peso" data-inline-input>
+                        <small class="beneficiamento-inline-unit" data-inline-unit>-</small>
+                        <button type="submit" class="beneficiamento-inline-button beneficiamento-inline-save" aria-label="Salvar" title="Salvar (Enter)">
+                            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 7"/></svg>
+                        </button>
+                        <button type="button" class="beneficiamento-inline-button beneficiamento-inline-cancel" aria-label="Cancelar edição" title="Cancelar (Esc)" data-inline-cancel>
+                            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                        </button>
+                    </form>
                 </div>
-                <div class="beneficiamento-detail-tile" data-detail-tile="volumes">
+                <div class="beneficiamento-detail-tile beneficiamento-editable-tile" data-detail-tile="volumes" data-inline-field="volumes">
                     <span>Volumes</span>
-                    <strong data-detail="volumes">-</strong>
+                    <button type="button" class="beneficiamento-editable-value" data-inline-trigger aria-label="Editar volumes" title="Clique para editar">
+                        <strong data-detail="volumes">-</strong>
+                        <svg class="ui-icon beneficiamento-editable-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
+                    </button>
+                    <form class="beneficiamento-inline-form hidden" data-inline-form novalidate>
+                        <input type="number" inputmode="numeric" min="1" step="1" aria-label="Volumes" data-inline-input>
+                        <small class="beneficiamento-inline-unit" data-inline-unit>-</small>
+                        <button type="submit" class="beneficiamento-inline-button beneficiamento-inline-save" aria-label="Salvar" title="Salvar (Enter)">
+                            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 7"/></svg>
+                        </button>
+                        <button type="button" class="beneficiamento-inline-button beneficiamento-inline-cancel" aria-label="Cancelar edição" title="Cancelar (Esc)" data-inline-cancel>
+                            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                        </button>
+                    </form>
                 </div>
                 <div class="beneficiamento-detail-tile">
                     <span>Lote</span>
@@ -152,70 +192,6 @@
 {% endblock %}
 
 {% block inventory_modals %}
-    <!-- ADICIONAR PESO -->
-    <div id="weightModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="weightModalTitle">
-        <div class="modal beneficiamento-form-modal">
-            <div class="modal-header">
-                <div>
-                    <span class="modal-kicker">PESAGEM</span>
-                    <h2 id="weightModalTitle">ADICIONAR PESO</h2>
-                    <p id="weightModalInfo">-</p>
-                </div>
-                <button class="close-modal" type="button" data-close="weightModal" aria-label="Fechar">×</button>
-            </div>
-
-            <form id="weightForm" class="beneficiamento-modal-form" novalidate>
-                <div class="form-group">
-                    <label for="weightInput">Peso (kg)</label>
-                    <input id="weightInput" type="number" inputmode="decimal" min="0" step="0.001" placeholder="Ex.: 52,5" required>
-                </div>
-
-                <div class="form-group">
-                    <label for="doneQuantityInput">Quantidade Concluída <span id="doneQuantityUnit" class="mix-counter"></span></label>
-                    <input id="doneQuantityInput" type="number" inputmode="decimal" min="0" step="any">
-                    <span id="doneQuantityHint" class="beneficiamento-field-hint">-</span>
-                </div>
-
-                <p id="weightSupplierHint" class="beneficiamento-modal-note hidden"></p>
-
-                <div class="modal-footer">
-                    <button type="button" class="secondary-button" data-close="weightModal">CANCELAR</button>
-                    <button type="submit" class="primary-button">SALVAR PESO</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <!-- ADICIONAR VOLUME -->
-    <div id="volumesModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="volumesModalTitle">
-        <div class="modal beneficiamento-form-modal">
-            <div class="modal-header">
-                <div>
-                    <span class="modal-kicker">VOLUMES</span>
-                    <h2 id="volumesModalTitle">ADICIONAR VOLUME</h2>
-                    <p id="volumesModalInfo">-</p>
-                </div>
-                <button class="close-modal" type="button" data-close="volumesModal" aria-label="Fechar">×</button>
-            </div>
-
-            <form id="volumesForm" class="beneficiamento-modal-form" novalidate>
-                <div class="form-group">
-                    <label for="volumesInput">Quantidade de Volumes</label>
-                    <div class="beneficiamento-stepper">
-                        <button type="button" class="beneficiamento-stepper-button" data-volumes-step="-1" aria-label="Diminuir volumes">−</button>
-                        <input id="volumesInput" type="number" inputmode="numeric" min="1" step="1" required>
-                        <button type="button" class="beneficiamento-stepper-button" data-volumes-step="1" aria-label="Aumentar volumes">+</button>
-                    </div>
-                </div>
-
-                <div class="modal-footer">
-                    <button type="button" class="secondary-button" data-close="volumesModal">CANCELAR</button>
-                    <button type="submit" class="primary-button">SALVAR VOLUMES</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
     <!-- CONSULTAR BENEFICIAMENTO (ação 1891 no picking de origem; mesmo modal do recebimento qualidade) -->
     <div id="beneficiamentoModal" class="modal-overlay hidden" role="dialog" aria-modal="true">
         <div class="modal beneficiamento-modal">
