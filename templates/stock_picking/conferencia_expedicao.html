@@ -4,6 +4,11 @@
 
 {% block inventory_head %}
     <link rel="stylesheet" href="{{ url_for('static', path='css/stock_picking/conferencia_expedicao.css') }}?v={{ static_asset_version('css/stock_picking/conferencia_expedicao.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', path='css/loading/conferencia_expedicao.css') }}?v={{ static_asset_version('css/loading/conferencia_expedicao.css') }}">
+{% endblock %}
+
+{% block inventory_loading %}
+    {% include "loading/conferencia_expedicao.html" %}
 {% endblock %}
 
 {% block inventory_modals %}

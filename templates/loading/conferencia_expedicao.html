@@ -1,0 +1,99 @@
+{# Loading da Conferência Expedição (CSS em css/loading/conferencia_expedicao.css).
+   Conta o processo da etapa: com o pedido no tablet, o supervisor percorre
+   os locais da expedição, descarta o local errado, encontra o local
+   indicado no sistema, confere os volumes do pedido e valida. #}
+<div class="loading-ce" role="status" aria-label="Carregando conferência expedição">
+    <svg class="ce-scene" viewBox="0 0 240 110" aria-hidden="true" focusable="false">
+        <!-- Tablet do supervisor com o pedido -->
+        <rect class="ce-tablet" x="6" y="12" width="78" height="86" rx="6"/>
+        <rect class="ce-screen" x="11" y="17" width="68" height="76" rx="3"/>
+        <path class="ce-screen-header" d="M14 17h62q3 0 3 3v9H11v-9q0-3 3-3z"/>
+        <text class="ce-header-text" x="16" y="25.5">PEDIDO</text>
+        <rect class="ce-header-bar" x="44" y="21.5" width="28" height="3" rx="1.5"/>
+
+        <text class="ce-field-label" x="16" y="37">LOCAL</text>
+        <rect class="ce-location-box" x="16" y="40" width="58" height="14" rx="2"/>
+        <text class="ce-location-text" x="45" y="50">EXP-02</text>
+
+        <text class="ce-field-label" x="16" y="63">VOLUMES</text>
+        <rect class="ce-volume" x="16" y="67" width="15" height="13" rx="1.5"/>
+        <rect class="ce-volume" x="37.5" y="67" width="15" height="13" rx="1.5"/>
+        <rect class="ce-volume" x="59" y="67" width="15" height="13" rx="1.5"/>
+
+        <!-- Locais da expedição -->
+        <line class="ce-ground" x1="88" y1="100.5" x2="240" y2="100.5"/>
+        <path class="ce-bay-mark" d="M98 102.5h38M144 102.5h38M190 102.5h38"/>
+        <path class="ce-sign-wire" d="M105 0v12M129 0v12M151 0v12M175 0v12M197 0v12M221 0v12"/>
+
+        <rect class="ce-sign" x="99" y="12" width="36" height="12" rx="2"/>
+        <text class="ce-sign-text" x="117" y="20.3">EXP-01</text>
+        <rect class="ce-sign" x="145" y="12" width="36" height="12" rx="2"/>
+        <text class="ce-sign-text" x="163" y="20.3">EXP-02</text>
+        <rect class="ce-sign" x="191" y="12" width="36" height="12" rx="2"/>
+        <text class="ce-sign-text" x="209" y="20.3">EXP-03</text>
+
+        <!-- EXP-01 e EXP-03: material de outros pedidos -->
+        <rect class="ce-pallet" x="100" y="93" width="34" height="4" rx="1"/>
+        <rect class="ce-other-box" x="104" y="73" width="26" height="20" rx="1.2"/>
+        <rect class="ce-pallet" x="192" y="93" width="34" height="4" rx="1"/>
+        <rect class="ce-other-box" x="196" y="79" width="26" height="14" rx="1.2"/>
+
+        <!-- EXP-02: material do pedido -->
+        <rect class="ce-pallet" x="146" y="93" width="34" height="4" rx="1"/>
+        <rect class="ce-box" x="147" y="73" width="15" height="20" rx="1.2"/>
+        <rect class="ce-box" x="164" y="73" width="15" height="20" rx="1.2"/>
+        <rect class="ce-box" x="155" y="55" width="16" height="18" rx="1.2"/>
+        <path class="ce-box-stripe" d="M147.6 80h13.8M164.6 80h13.8M155.6 61h14.8"/>
+
+        <g class="ce-actors">
+            <!-- Local errado (EXP-01) -->
+            <rect class="ce-sign-wrong" x="99" y="12" width="36" height="12" rx="2"/>
+
+            <!-- Local certo (EXP-02) e o mesmo local no tablet -->
+            <rect class="ce-sign-right" x="145" y="12" width="36" height="12" rx="2"/>
+            <rect class="ce-location-ok" x="16" y="40" width="58" height="14" rx="2"/>
+            <path class="ce-link" d="M74 47C104 47 118 18 145 18"/>
+
+            <!-- Seleção percorrendo os locais -->
+            <path class="ce-bracket" d="M97 36v-8h8M129 28h8v8M137 92v8h-8M105 100h-8v-8"/>
+
+            <!-- Volumes conferidos: na expedição e no tablet -->
+            <g class="ce-tick ce-tick-1">
+                <circle class="ce-tick-circle" cx="160" cy="73" r="4.5"/>
+                <path class="ce-tick-check" d="M158 73.1l1.4 1.4l2.7-2.8"/>
+            </g>
+            <g class="ce-tick ce-tick-2">
+                <circle class="ce-tick-circle" cx="177" cy="73" r="4.5"/>
+                <path class="ce-tick-check" d="M175 73.1l1.4 1.4l2.7-2.8"/>
+            </g>
+            <g class="ce-tick ce-tick-3">
+                <circle class="ce-tick-circle" cx="169" cy="55" r="4.5"/>
+                <path class="ce-tick-check" d="M167 55.1l1.4 1.4l2.7-2.8"/>
+            </g>
+            <g class="ce-volume-ok ce-tick-1">
+                <rect class="ce-volume-ok-fill" x="16" y="67" width="15" height="13" rx="1.5"/>
+                <path class="ce-volume-ok-check" d="M20.5 73.5l2 2l4-4.2"/>
+            </g>
+            <g class="ce-volume-ok ce-tick-2">
+                <rect class="ce-volume-ok-fill" x="37.5" y="67" width="15" height="13" rx="1.5"/>
+                <path class="ce-volume-ok-check" d="M42 73.5l2 2l4-4.2"/>
+            </g>
+            <g class="ce-volume-ok ce-tick-3">
+                <rect class="ce-volume-ok-fill" x="59" y="67" width="15" height="13" rx="1.5"/>
+                <path class="ce-volume-ok-check" d="M63.5 73.5l2 2l4-4.2"/>
+            </g>
+
+            <!-- Pedido validado -->
+            <g class="ce-stamp">
+                <rect class="ce-stamp-box" x="17" y="50" width="56" height="16" rx="2.5"/>
+                <text class="ce-stamp-text" x="45" y="61.2">VALIDADO</text>
+            </g>
+        </g>
+    </svg>
+
+    <div class="ce-caption" aria-hidden="true">
+        <span class="ce-caption-step ce-caption-find">LOCALIZANDO MATERIAL</span>
+        <span class="ce-caption-step ce-caption-count">CONFERINDO VOLUMES</span>
+        <span class="ce-caption-step ce-caption-done">PEDIDO VALIDADO</span>
+    </div>
+</div>

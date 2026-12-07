@@ -1,0 +1,426 @@
+/* =========================================================
+   LOADING — CONFERÊNCIA EXPEDIÇÃO
+   Marcação em templates/loading/conferencia_expedicao.html.
+
+   Ciclo (--ce-cycle):
+     8–18%   seleção para no EXP-01: não é o local do pedido (pisca vermelho)
+     18–24%  seleção vai para o EXP-02
+     24–62%  EXP-02 confere com o local do tablet (verde e ligados)
+     40–56%  volumes do pedido conferidos um a um (no local e no tablet)
+     64–71%  carimbo VALIDADO no tablet
+     92–100% cena some para recomeçar
+
+   Os estilos-base mostram o estado final (local certo e pedido
+   validado), que é o que aparece quando o usuário prefere menos
+   movimento.
+========================================================= */
+
+.loading-ce {
+    --ce-cycle: 4.8s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+}
+
+.ce-scene {
+    display: block;
+    width: 240px;
+    height: 110px;
+    overflow: visible;
+}
+
+.ce-scene * {
+    transform-box: fill-box;
+}
+
+.ce-scene text {
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+}
+
+/* ---------- Tablet ---------- */
+
+.ce-tablet {
+    fill: #1e1b2e;
+    stroke: #4b4466;
+    stroke-width: 1.4;
+}
+
+.ce-screen {
+    fill: #ffffff;
+}
+
+.ce-screen-header {
+    fill: #7c3aed;
+}
+
+.ce-header-text {
+    fill: #ffffff;
+    font-size: 6.5px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+}
+
+.ce-header-bar {
+    fill: rgba(255, 255, 255, 0.55);
+}
+
+.ce-field-label {
+    fill: #6b6780;
+    font-size: 4.6px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+}
+
+.ce-location-box {
+    fill: #f5f3ff;
+    stroke: #c4b5fd;
+    stroke-width: 1;
+}
+
+.ce-location-text {
+    fill: #6d28d9;
+    font-size: 8px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-anchor: middle;
+}
+
+.ce-volume {
+    fill: #f1eef9;
+    stroke: #d9d3ee;
+    stroke-width: 1;
+}
+
+/* ---------- Locais da expedição ---------- */
+
+.ce-ground {
+    stroke: rgba(255, 255, 255, 0.28);
+    stroke-width: 1;
+}
+
+.ce-bay-mark {
+    fill: none;
+    stroke: #f59e0b;
+    stroke-width: 2;
+    stroke-dasharray: 6 4;
+}
+
+.ce-sign-wire {
+    fill: none;
+    stroke: rgba(255, 255, 255, 0.4);
+    stroke-width: 1;
+}
+
+.ce-sign {
+    fill: #ffffff;
+    stroke: #f59e0b;
+    stroke-width: 1.4;
+}
+
+.ce-sign-text {
+    fill: #1e1b2e;
+    font-size: 5.6px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-anchor: middle;
+}
+
+.ce-pallet {
+    fill: #b4875a;
+}
+
+.ce-other-box {
+    fill: #94a3b8;
+    stroke: #64748b;
+    stroke-width: 1.2;
+}
+
+.ce-box {
+    fill: #e2ad72;
+    stroke: #9a6432;
+    stroke-width: 1.2;
+}
+
+.ce-box-stripe {
+    fill: none;
+    stroke: #7c3aed;
+    stroke-width: 2.4;
+}
+
+/* ---------- Conferência ---------- */
+
+.ce-bracket {
+    fill: none;
+    stroke: #ffffff;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0;
+    transform: translateX(46px);
+    animation: ce-bracket var(--ce-cycle) ease-in-out infinite;
+}
+
+.ce-sign-wrong {
+    fill: rgba(239, 68, 68, 0.25);
+    stroke: #ef4444;
+    stroke-width: 1.8;
+    opacity: 0;
+    animation: ce-sign-wrong var(--ce-cycle) linear infinite;
+}
+
+.ce-sign-right,
+.ce-location-ok {
+    fill: rgba(16, 185, 129, 0.16);
+    stroke: #10b981;
+    stroke-width: 1.8;
+    animation: ce-match var(--ce-cycle) linear infinite;
+}
+
+.ce-link {
+    fill: none;
+    stroke: #34d399;
+    stroke-width: 1.4;
+    stroke-dasharray: 3 2.5;
+    stroke-linecap: round;
+    opacity: 0;
+    animation: ce-link var(--ce-cycle) linear infinite;
+}
+
+.ce-tick,
+.ce-volume-ok {
+    transform-origin: 50% 50%;
+}
+
+.ce-tick-circle {
+    fill: #10b981;
+    stroke: #ffffff;
+    stroke-width: 1.2;
+}
+
+.ce-tick-check,
+.ce-volume-ok-check {
+    fill: none;
+    stroke: #ffffff;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.ce-volume-ok-fill {
+    fill: #10b981;
+}
+
+.ce-tick-1 {
+    animation: ce-tick-1 var(--ce-cycle) infinite;
+}
+
+.ce-tick-2 {
+    animation: ce-tick-2 var(--ce-cycle) infinite;
+}
+
+.ce-tick-3 {
+    animation: ce-tick-3 var(--ce-cycle) infinite;
+}
+
+.ce-stamp {
+    transform-origin: 50% 50%;
+    transform: rotate(-10deg);
+    animation: ce-stamp var(--ce-cycle) infinite;
+}
+
+.ce-stamp-box {
+    fill: rgba(255, 255, 255, 0.92);
+    stroke: #10b981;
+    stroke-width: 2;
+}
+
+.ce-stamp-text {
+    fill: #059669;
+    font-size: 8.5px;
+    font-weight: 900;
+    letter-spacing: 0.1em;
+    text-anchor: middle;
+}
+
+/* ---------- Cena inteira (aparece e some a cada ciclo) ---------- */
+
+.ce-actors {
+    animation: ce-scene-fade var(--ce-cycle) linear infinite;
+}
+
+/* ---------- Legenda ---------- */
+
+.ce-caption {
+    position: relative;
+    width: 240px;
+    height: 16px;
+}
+
+.ce-caption-step {
+    position: absolute;
+    inset: 0;
+    color: rgba(255, 255, 255, 0.92);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    line-height: 16px;
+    text-align: center;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+.ce-caption-find {
+    opacity: 0;
+    animation: ce-caption-find var(--ce-cycle) linear infinite;
+}
+
+.ce-caption-count {
+    opacity: 0;
+    animation: ce-caption-count var(--ce-cycle) linear infinite;
+}
+
+.ce-caption-done {
+    opacity: 1;
+    animation: ce-caption-done var(--ce-cycle) linear infinite;
+}
+
+/* ---------- Keyframes ---------- */
+
+@keyframes ce-scene-fade {
+    0% { opacity: 0; }
+    5%, 92% { opacity: 1; }
+    100% { opacity: 0; }
+}
+
+@keyframes ce-bracket {
+    0%, 6% {
+        opacity: 0;
+        transform: translateX(0) scale(1.15);
+    }
+    9%, 18% {
+        opacity: 1;
+        transform: translateX(0) scale(1);
+    }
+    23%, 60% {
+        opacity: 1;
+        transform: translateX(46px) scale(1);
+    }
+    64%, 100% {
+        opacity: 0;
+        transform: translateX(46px) scale(1);
+    }
+}
+
+@keyframes ce-sign-wrong {
+    0%, 10% { opacity: 0; }
+    11.5%, 13% { opacity: 1; }
+    14.5% { opacity: 0.2; }
+    16%, 17% { opacity: 1; }
+    19%, 100% { opacity: 0; }
+}
+
+@keyframes ce-match {
+    0%, 23% { opacity: 0; }
+    26%, 100% { opacity: 1; }
+}
+
+@keyframes ce-link {
+    0%, 25% {
+        opacity: 0;
+        stroke-dashoffset: 0;
+    }
+    29% { opacity: 1; }
+    60% {
+        opacity: 1;
+        stroke-dashoffset: -33;
+    }
+    64%, 100% {
+        opacity: 0;
+        stroke-dashoffset: -36;
+    }
+}
+
+@keyframes ce-tick-1 {
+    0%, 39% {
+        opacity: 0;
+        transform: scale(0);
+    }
+    42% {
+        opacity: 1;
+        transform: scale(1.3);
+    }
+    44%, 100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@keyframes ce-tick-2 {
+    0%, 46% {
+        opacity: 0;
+        transform: scale(0);
+    }
+    49% {
+        opacity: 1;
+        transform: scale(1.3);
+    }
+    51%, 100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@keyframes ce-tick-3 {
+    0%, 53% {
+        opacity: 0;
+        transform: scale(0);
+    }
+    56% {
+        opacity: 1;
+        transform: scale(1.3);
+    }
+    58%, 100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@keyframes ce-stamp {
+    0%, 64% {
+        opacity: 0;
+        transform: rotate(-10deg) scale(1.8);
+    }
+    68% {
+        opacity: 1;
+        transform: rotate(-10deg) scale(0.92);
+    }
+    71%, 100% {
+        opacity: 1;
+        transform: rotate(-10deg) scale(1);
+    }
+}
+
+@keyframes ce-caption-find {
+    0% { opacity: 0; }
+    5%, 23% { opacity: 1; }
+    26%, 100% { opacity: 0; }
+}
+
+@keyframes ce-caption-count {
+    0%, 24% { opacity: 0; }
+    27%, 61% { opacity: 1; }
+    64%, 100% { opacity: 0; }
+}
+
+@keyframes ce-caption-done {
+    0%, 62% { opacity: 0; }
+    65%, 92% { opacity: 1; }
+    100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .loading-ce * {
+        animation: none !important;
+    }
+}
