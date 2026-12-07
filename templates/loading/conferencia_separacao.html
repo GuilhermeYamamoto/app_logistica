@@ -1,0 +1,76 @@
+{# Loading da Conferência Separação (CSS em css/loading/conferencia_separacao.css).
+   Conta o processo da etapa: o supervisor confere volume por volume do
+   material separado (semáforo em atenção); aprovado, o semáforo fica
+   verde, a cancela abre e o material segue para a próxima etapa. #}
+<div class="loading-cs" role="status" aria-label="Carregando conferência separação">
+    <svg class="cs-scene" viewBox="0 0 240 110" aria-hidden="true" focusable="false">
+        <defs>
+            <linearGradient id="csScan" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0" stop-color="#34d399" stop-opacity="0"/>
+                <stop offset="0.5" stop-color="#34d399" stop-opacity="0.45"/>
+                <stop offset="1" stop-color="#34d399" stop-opacity="0"/>
+            </linearGradient>
+            <pattern id="csGateStripes" width="12" height="4" patternUnits="userSpaceOnUse">
+                <rect width="12" height="4" fill="#ffffff"/>
+                <rect width="6" height="4" fill="#e11d48"/>
+            </pattern>
+        </defs>
+
+        <!-- Chão e semáforo com cancela (fixos) -->
+        <line class="cs-ground" x1="0" y1="100.5" x2="240" y2="100.5"/>
+        <rect class="cs-post" x="205" y="56" width="6" height="44" rx="1"/>
+        <rect class="cs-light-head" x="199" y="14" width="18" height="44" rx="4"/>
+        <circle class="cs-lamp-off cs-lamp-off-red" cx="208" cy="23.5" r="5"/>
+        <circle class="cs-lamp-off cs-lamp-off-amber" cx="208" cy="36" r="5"/>
+        <circle class="cs-lamp-off cs-lamp-off-green" cx="208" cy="48.5" r="5"/>
+
+        <g class="cs-actors">
+            <circle class="cs-lamp cs-lamp-red" cx="208" cy="23.5" r="5"/>
+            <circle class="cs-lamp cs-lamp-amber" cx="208" cy="36" r="5"/>
+            <circle class="cs-lamp cs-lamp-green" cx="208" cy="48.5" r="5"/>
+
+            <!-- Material separado no palete (segue adiante quando liberado) -->
+            <g class="cs-load">
+                <rect class="cs-pallet" x="38" y="92" width="96" height="5" rx="1"/>
+                <path class="cs-pallet-feet" d="M40 97h8v3.5h-8zM82 97h8v3.5h-8zM124 97h8v3.5h-8z"/>
+
+                <rect class="cs-box" x="42" y="66" width="28" height="26" rx="1.5"/>
+                <rect class="cs-box" x="72" y="58" width="28" height="34" rx="1.5"/>
+                <rect class="cs-box" x="102" y="70" width="28" height="22" rx="1.5"/>
+                <path class="cs-box-tape" d="M56 66v7M86 58v7M116 70v7"/>
+                <rect class="cs-box-label" x="46" y="80" width="9" height="6" rx="0.8"/>
+                <rect class="cs-box-label" x="76" y="78" width="9" height="6" rx="0.8"/>
+                <rect class="cs-box-label" x="106" y="82" width="9" height="6" rx="0.8"/>
+
+                <g class="cs-check cs-check-1">
+                    <circle class="cs-check-circle" cx="56" cy="58" r="6"/>
+                    <path class="cs-check-mark" d="M53.2 58.2l1.9 1.9l3.6-3.8"/>
+                </g>
+                <g class="cs-check cs-check-2">
+                    <circle class="cs-check-circle" cx="86" cy="50" r="6"/>
+                    <path class="cs-check-mark" d="M83.2 50.2l1.9 1.9l3.6-3.8"/>
+                </g>
+                <g class="cs-check cs-check-3">
+                    <circle class="cs-check-circle" cx="116" cy="62" r="6"/>
+                    <path class="cs-check-mark" d="M113.2 62.2l1.9 1.9l3.6-3.8"/>
+                </g>
+            </g>
+
+            <!-- Conferência volume a volume -->
+            <g class="cs-scan">
+                <rect x="28" y="44" width="18" height="56" fill="url(#csScan)"/>
+                <rect class="cs-scan-line" x="36" y="44" width="2" height="56" rx="1"/>
+            </g>
+
+            <!-- Cancela: abre quando a separação é aprovada -->
+            <rect class="cs-gate" x="150" y="78" width="58" height="4" rx="1.5" fill="url(#csGateStripes)"/>
+        </g>
+        <circle class="cs-gate-pivot" cx="208" cy="80" r="3.5"/>
+    </svg>
+
+    <div class="cs-caption" aria-hidden="true">
+        <span class="cs-caption-step cs-caption-check">CONFERINDO SEPARAÇÃO</span>
+        <span class="cs-caption-step cs-caption-approved">SEPARAÇÃO APROVADA</span>
+        <span class="cs-caption-step cs-caption-go">LIBERADO PARA SEGUIR</span>
+    </div>
+</div>

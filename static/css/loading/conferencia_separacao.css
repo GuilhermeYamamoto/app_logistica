@@ -1,0 +1,344 @@
+/* =========================================================
+   LOADING — CONFERÊNCIA SEPARAÇÃO
+   Marcação em templates/loading/conferencia_separacao.html.
+
+   Ciclo (--cs-cycle):
+     0–10%   semáforo vermelho: material parado aguardando conferência
+     10–52%  semáforo em atenção (amarelo piscando) enquanto o
+             supervisor confere volume por volume (✓ em cada caixa)
+     55–64%  aprovado: semáforo verde e cancela abre
+     66–88%  material segue adiante e sai da cena
+     92–100% cena some para recomeçar
+
+   Os estilos-base mostram o estado final (separação aprovada e
+   cancela aberta), que é o que aparece quando o usuário prefere
+   menos movimento.
+========================================================= */
+
+.loading-cs {
+    --cs-cycle: 4.8s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+}
+
+.cs-scene {
+    display: block;
+    width: 240px;
+    height: 110px;
+    /* o material sai pela borda direita da cena */
+    overflow: hidden;
+}
+
+.cs-scene * {
+    transform-box: fill-box;
+}
+
+/* ---------- Chão, semáforo e cancela ---------- */
+
+.cs-ground {
+    stroke: rgba(255, 255, 255, 0.28);
+    stroke-width: 1;
+}
+
+.cs-post {
+    fill: #4b4466;
+}
+
+.cs-light-head {
+    fill: #1e1b2e;
+    stroke: #4b4466;
+    stroke-width: 1.4;
+}
+
+.cs-lamp-off-red {
+    fill: #4a1d2b;
+}
+
+.cs-lamp-off-amber {
+    fill: #4a3a17;
+}
+
+.cs-lamp-off-green {
+    fill: #143d31;
+}
+
+.cs-lamp-red {
+    color: #ef4444;
+    fill: #ef4444;
+    opacity: 0;
+    animation: cs-lamp-red var(--cs-cycle) linear infinite;
+}
+
+.cs-lamp-amber {
+    color: #fbbf24;
+    fill: #fbbf24;
+    opacity: 0;
+    animation: cs-lamp-amber var(--cs-cycle) linear infinite;
+}
+
+.cs-lamp-green {
+    color: #22c55e;
+    fill: #22c55e;
+    opacity: 1;
+    animation: cs-lamp-green var(--cs-cycle) linear infinite;
+}
+
+.cs-lamp {
+    filter: drop-shadow(0 0 3px currentColor);
+}
+
+.cs-gate {
+    transform-origin: 100% 50%;
+    transform: rotate(65deg);
+    animation: cs-gate-open var(--cs-cycle) ease-in-out infinite;
+}
+
+.cs-gate-pivot {
+    fill: #7a7199;
+    stroke: #1e1b2e;
+    stroke-width: 1;
+}
+
+/* ---------- Material no palete ---------- */
+
+.cs-load {
+    animation: cs-load-go var(--cs-cycle) infinite;
+}
+
+.cs-pallet,
+.cs-pallet-feet {
+    fill: #b4875a;
+}
+
+.cs-box {
+    fill: #e2ad72;
+    stroke: #9a6432;
+    stroke-width: 1.5;
+}
+
+.cs-box-tape {
+    fill: none;
+    stroke: #f4e2bb;
+    stroke-width: 4;
+}
+
+.cs-box-label {
+    fill: rgba(255, 255, 255, 0.9);
+}
+
+.cs-check {
+    transform-origin: 50% 50%;
+}
+
+.cs-check-1 {
+    animation: cs-check-1 var(--cs-cycle) infinite;
+}
+
+.cs-check-2 {
+    animation: cs-check-2 var(--cs-cycle) infinite;
+}
+
+.cs-check-3 {
+    animation: cs-check-3 var(--cs-cycle) infinite;
+}
+
+.cs-check-circle {
+    fill: #10b981;
+    stroke: #ffffff;
+    stroke-width: 1.5;
+}
+
+.cs-check-mark {
+    fill: none;
+    stroke: #ffffff;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* ---------- Conferência ---------- */
+
+.cs-scan {
+    opacity: 0;
+    animation: cs-scan var(--cs-cycle) linear infinite;
+}
+
+.cs-scan-line {
+    fill: #6ee7b7;
+}
+
+/* ---------- Cena inteira (aparece e some a cada ciclo) ---------- */
+
+.cs-actors {
+    animation: cs-scene-fade var(--cs-cycle) linear infinite;
+}
+
+/* ---------- Legenda ---------- */
+
+.cs-caption {
+    position: relative;
+    width: 240px;
+    height: 16px;
+}
+
+.cs-caption-step {
+    position: absolute;
+    inset: 0;
+    color: rgba(255, 255, 255, 0.92);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    line-height: 16px;
+    text-align: center;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+.cs-caption-check {
+    opacity: 0;
+    animation: cs-caption-check var(--cs-cycle) linear infinite;
+}
+
+.cs-caption-approved {
+    opacity: 1;
+    animation: cs-caption-approved var(--cs-cycle) linear infinite;
+}
+
+.cs-caption-go {
+    opacity: 0;
+    animation: cs-caption-go var(--cs-cycle) linear infinite;
+}
+
+/* ---------- Keyframes ---------- */
+
+@keyframes cs-scene-fade {
+    0% { opacity: 0; }
+    5%, 92% { opacity: 1; }
+    100% { opacity: 0; }
+}
+
+@keyframes cs-lamp-red {
+    0%, 10% { opacity: 1; }
+    11%, 100% { opacity: 0; }
+}
+
+@keyframes cs-lamp-amber {
+    0%, 10% { opacity: 0; }
+    11%, 18% { opacity: 1; }
+    20%, 24% { opacity: 0.15; }
+    26%, 33% { opacity: 1; }
+    35%, 39% { opacity: 0.15; }
+    41%, 48% { opacity: 1; }
+    50%, 52% { opacity: 0.15; }
+    53%, 54% { opacity: 1; }
+    55%, 100% { opacity: 0; }
+}
+
+@keyframes cs-lamp-green {
+    0%, 54% { opacity: 0; }
+    55%, 100% { opacity: 1; }
+}
+
+/* A faixa de conferência passa por cima de cada volume */
+@keyframes cs-scan {
+    0%, 8% {
+        opacity: 0;
+        transform: translateX(0);
+    }
+    10% {
+        opacity: 1;
+        transform: translateX(0);
+    }
+    48% {
+        opacity: 1;
+        transform: translateX(98px);
+    }
+    51%, 100% {
+        opacity: 0;
+        transform: translateX(98px);
+    }
+}
+
+@keyframes cs-check-1 {
+    0%, 18% {
+        opacity: 0;
+        transform: scale(0);
+    }
+    21% {
+        opacity: 1;
+        transform: scale(1.3);
+    }
+    24%, 100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@keyframes cs-check-2 {
+    0%, 30% {
+        opacity: 0;
+        transform: scale(0);
+    }
+    33% {
+        opacity: 1;
+        transform: scale(1.3);
+    }
+    36%, 100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@keyframes cs-check-3 {
+    0%, 41% {
+        opacity: 0;
+        transform: scale(0);
+    }
+    44% {
+        opacity: 1;
+        transform: scale(1.3);
+    }
+    47%, 100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@keyframes cs-gate-open {
+    0%, 57% { transform: rotate(0deg); }
+    64%, 100% { transform: rotate(65deg); }
+}
+
+@keyframes cs-load-go {
+    0%, 66% {
+        transform: translateX(0);
+        animation-timing-function: cubic-bezier(0.55, 0, 0.6, 1);
+    }
+    88%, 100% { transform: translateX(150px); }
+}
+
+@keyframes cs-caption-check {
+    0% { opacity: 0; }
+    5%, 52% { opacity: 1; }
+    55%, 100% { opacity: 0; }
+}
+
+@keyframes cs-caption-approved {
+    0%, 54% { opacity: 0; }
+    57%, 70% { opacity: 1; }
+    73%, 100% { opacity: 0; }
+}
+
+@keyframes cs-caption-go {
+    0%, 71% { opacity: 0; }
+    74%, 92% { opacity: 1; }
+    100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .loading-cs * {
+        animation: none !important;
+    }
+}
