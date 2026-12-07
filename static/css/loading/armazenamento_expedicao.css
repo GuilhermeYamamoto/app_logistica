@@ -1,0 +1,394 @@
+/* =========================================================
+   LOADING — ARMAZENAMENTO EXPEDIÇÃO
+   Marcação em templates/loading/armazenamento_expedicao.html.
+
+   Ciclo (--ae-cycle):
+     0–30%   funcionário empurra a paleteira com o material empacotado
+             até a área de expedição (pernas andando)
+     34–58%  leitor aponta para a placa do local e lê o código
+     58–62%  local confirmado (placa verde, ✓)
+     64–74%  portão da doca sobe: o caminhão está à espera do material
+     92–100% cena some e o portão desce para recomeçar
+
+   Os estilos-base mostram o estado final (material guardado na
+   expedição, portão aberto), que é o que aparece quando o usuário
+   prefere menos movimento.
+========================================================= */
+
+.loading-ae {
+    --ae-cycle: 4.8s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+}
+
+.ae-scene {
+    display: block;
+    width: 240px;
+    height: 110px;
+    /* o funcionário entra pela borda esquerda da cena */
+    overflow: hidden;
+}
+
+.ae-scene * {
+    transform-box: fill-box;
+}
+
+/* ---------- Doca ---------- */
+
+.ae-wall {
+    fill: #3b3456;
+}
+
+.ae-door-opening {
+    fill: #120f1c;
+}
+
+.ae-dock-frame {
+    fill: #f59e0b;
+}
+
+.ae-truck-back {
+    fill: #e5e7eb;
+    stroke: #9ca3af;
+    stroke-width: 1;
+}
+
+.ae-truck-seam {
+    fill: none;
+    stroke: #9ca3af;
+    stroke-width: 1.2;
+}
+
+.ae-truck-bumper {
+    fill: #2a2540;
+}
+
+.ae-truck-light {
+    fill: #ef4444;
+}
+
+.ae-shutter {
+    transform-origin: 50% 0;
+    transform: scaleY(0.3);
+    animation: ae-shutter var(--ae-cycle) ease-in-out infinite;
+}
+
+.ae-shutter-panel {
+    fill: #7a7199;
+}
+
+.ae-shutter-slats {
+    fill: none;
+    stroke: #5b5378;
+    stroke-width: 1.2;
+}
+
+/* ---------- Chão e local ---------- */
+
+.ae-ground {
+    stroke: rgba(255, 255, 255, 0.28);
+    stroke-width: 1;
+}
+
+.ae-bay-mark {
+    stroke: #f59e0b;
+    stroke-width: 2;
+    stroke-dasharray: 6 4;
+}
+
+.ae-sign-wire {
+    fill: none;
+    stroke: rgba(255, 255, 255, 0.45);
+    stroke-width: 1;
+}
+
+.ae-sign {
+    fill: #ffffff;
+    stroke: #f59e0b;
+    stroke-width: 1.6;
+}
+
+.ae-sign-text {
+    fill: #1e1b2e;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+    font-size: 6px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-anchor: middle;
+}
+
+.ae-sign-barcode {
+    fill: none;
+    stroke: #1e1b2e;
+    stroke-width: 1;
+}
+
+/* ---------- Leitura do código ---------- */
+
+.ae-scan {
+    opacity: 0;
+    animation: ae-scan var(--ae-cycle) linear infinite;
+}
+
+.ae-scan-beam {
+    fill: rgba(248, 113, 113, 0.42);
+}
+
+.ae-scan-line {
+    stroke: #ef4444;
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    animation: ae-scan-line var(--ae-cycle) ease-in-out infinite;
+}
+
+.ae-sign-ok {
+    animation: ae-sign-ok var(--ae-cycle) infinite;
+}
+
+.ae-sign-ok-frame {
+    fill: none;
+    stroke: #10b981;
+    stroke-width: 2;
+}
+
+.ae-sign-ok-circle {
+    fill: #10b981;
+    stroke: #ffffff;
+    stroke-width: 1.5;
+}
+
+.ae-sign-ok-check {
+    fill: none;
+    stroke: #ffffff;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* ---------- Funcionário, paleteira e material ---------- */
+
+.ae-load {
+    animation: ae-load-move var(--ae-cycle) infinite;
+}
+
+.ae-leg path {
+    fill: none;
+    stroke: #2a2540;
+    stroke-width: 3.4;
+    stroke-linecap: round;
+}
+
+.ae-leg {
+    transform-origin: 50% 0;
+}
+
+.ae-leg-back {
+    animation: ae-leg-back var(--ae-cycle) ease-in-out infinite;
+}
+
+.ae-leg-front {
+    animation: ae-leg-front var(--ae-cycle) ease-in-out infinite;
+}
+
+.ae-worker-body {
+    fill: #ec4899;
+}
+
+.ae-worker-head {
+    fill: #f5d0a9;
+}
+
+.ae-worker-cap {
+    fill: #7c3aed;
+}
+
+.ae-worker-arm {
+    fill: none;
+    stroke: #f5d0a9;
+    stroke-width: 2.6;
+    stroke-linecap: round;
+}
+
+.ae-scanner {
+    opacity: 0;
+    animation: ae-scanner var(--ae-cycle) linear infinite;
+}
+
+.ae-scanner-body {
+    fill: #1e1b2e;
+    stroke: #fbbf24;
+    stroke-width: 1;
+}
+
+.ae-jack-handle {
+    fill: none;
+    stroke: #f97316;
+    stroke-width: 2.6;
+    stroke-linecap: round;
+}
+
+.ae-jack-grip {
+    fill: #2a2540;
+}
+
+.ae-jack-fork {
+    fill: #f97316;
+}
+
+.ae-jack-wheel {
+    fill: #1e1b2e;
+    stroke: #6b6780;
+    stroke-width: 1.2;
+}
+
+.ae-pallet {
+    fill: #b4875a;
+}
+
+.ae-box {
+    fill: #e2ad72;
+    stroke: #9a6432;
+    stroke-width: 1.3;
+}
+
+.ae-box-tape {
+    fill: none;
+    stroke: #f4e2bb;
+    stroke-width: 3.5;
+}
+
+.ae-box-label {
+    fill: rgba(255, 255, 255, 0.92);
+}
+
+/* ---------- Cena inteira (aparece e some a cada ciclo) ---------- */
+
+.ae-actors {
+    animation: ae-scene-fade var(--ae-cycle) linear infinite;
+}
+
+/* ---------- Legenda ---------- */
+
+.ae-caption {
+    position: relative;
+    width: 240px;
+    height: 16px;
+}
+
+.ae-caption-step {
+    position: absolute;
+    inset: 0;
+    color: rgba(255, 255, 255, 0.92);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    line-height: 16px;
+    text-align: center;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+.ae-caption-move {
+    opacity: 0;
+    animation: ae-caption-move var(--ae-cycle) linear infinite;
+}
+
+.ae-caption-scan {
+    opacity: 0;
+    animation: ae-caption-scan var(--ae-cycle) linear infinite;
+}
+
+.ae-caption-ready {
+    opacity: 1;
+    animation: ae-caption-ready var(--ae-cycle) linear infinite;
+}
+
+/* ---------- Keyframes ---------- */
+
+@keyframes ae-scene-fade {
+    0% { opacity: 0; }
+    5%, 92% { opacity: 1; }
+    100% { opacity: 0; }
+}
+
+@keyframes ae-load-move {
+    0% {
+        transform: translateX(-150px);
+        animation-timing-function: cubic-bezier(0.3, 0.4, 0.4, 1);
+    }
+    30%, 100% { transform: translateX(0); }
+}
+
+/* Passos enquanto empurra (0–30%), depois parado */
+@keyframes ae-leg-back {
+    0%, 10%, 20% { transform: rotate(18deg); }
+    5%, 15%, 25% { transform: rotate(-18deg); }
+    30%, 100% { transform: rotate(0deg); }
+}
+
+@keyframes ae-leg-front {
+    0%, 10%, 20% { transform: rotate(-18deg); }
+    5%, 15%, 25% { transform: rotate(18deg); }
+    30%, 100% { transform: rotate(0deg); }
+}
+
+@keyframes ae-scanner {
+    0%, 33% { opacity: 0; }
+    35%, 60% { opacity: 1; }
+    62%, 100% { opacity: 0; }
+}
+
+@keyframes ae-scan {
+    0%, 37% { opacity: 0; }
+    39% { opacity: 1; }
+    43% { opacity: 0.55; }
+    47% { opacity: 1; }
+    51% { opacity: 0.55; }
+    55%, 57% { opacity: 1; }
+    59%, 100% { opacity: 0; }
+}
+
+@keyframes ae-scan-line {
+    0%, 39% { transform: translateY(-3px); }
+    44% { transform: translateY(3px); }
+    49% { transform: translateY(-3px); }
+    54% { transform: translateY(3px); }
+    58%, 100% { transform: translateY(0); }
+}
+
+@keyframes ae-sign-ok {
+    0%, 57% { opacity: 0; }
+    59%, 100% { opacity: 1; }
+}
+
+@keyframes ae-shutter {
+    0%, 64% { transform: scaleY(1); }
+    74%, 90% { transform: scaleY(0.3); }
+    98%, 100% { transform: scaleY(1); }
+}
+
+@keyframes ae-caption-move {
+    0% { opacity: 0; }
+    5%, 31% { opacity: 1; }
+    34%, 100% { opacity: 0; }
+}
+
+@keyframes ae-caption-scan {
+    0%, 32% { opacity: 0; }
+    35%, 59% { opacity: 1; }
+    62%, 100% { opacity: 0; }
+}
+
+@keyframes ae-caption-ready {
+    0%, 61% { opacity: 0; }
+    64%, 92% { opacity: 1; }
+    100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .loading-ae * {
+        animation: none !important;
+    }
+}

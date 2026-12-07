@@ -1,0 +1,82 @@
+{# Loading do Armazenamento Expedição (CSS em css/loading/armazenamento_expedicao.css).
+   Conta o processo da etapa: o funcionário leva o material já empacotado
+   com a paleteira até a área de expedição, lê o código do local (como no
+   botão "LER CÓDIGO") e o material fica guardado junto à doca, pronto
+   para o motorista buscar. #}
+<div class="loading-ae" role="status" aria-label="Carregando armazenamento expedição">
+    <svg class="ae-scene" viewBox="0 0 240 110" aria-hidden="true" focusable="false">
+        <!-- Doca de expedição (fixa) -->
+        <rect class="ae-wall" x="162" y="0" width="78" height="100"/>
+        <rect class="ae-door-opening" x="168" y="30" width="66" height="70"/>
+        <g class="ae-truck">
+            <rect class="ae-truck-back" x="175" y="40" width="52" height="50" rx="2"/>
+            <path class="ae-truck-seam" d="M201 42v46"/>
+            <rect class="ae-truck-bumper" x="173" y="90" width="56" height="4" rx="1"/>
+            <rect class="ae-truck-light" x="176" y="84" width="4" height="4" rx="1"/>
+            <rect class="ae-truck-light" x="222" y="84" width="4" height="4" rx="1"/>
+        </g>
+        <!-- Portão da doca: sobe no fim, mostrando o caminhão à espera -->
+        <g class="ae-shutter">
+            <rect class="ae-shutter-panel" x="168" y="31" width="66" height="69"/>
+            <path class="ae-shutter-slats" d="M168 39h66M168 47h66M168 55h66M168 63h66M168 71h66M168 79h66M168 87h66M168 95h66"/>
+        </g>
+        <rect class="ae-dock-frame" x="166" y="27" width="70" height="4" rx="1"/>
+
+        <!-- Chão e marcação da área de expedição -->
+        <line class="ae-ground" x1="0" y1="100.5" x2="240" y2="100.5"/>
+        <line class="ae-bay-mark" x1="108" y1="102.5" x2="162" y2="102.5"/>
+
+        <!-- Placa do local na expedição -->
+        <path class="ae-sign-wire" d="M120 0v12M148 0v12"/>
+        <rect class="ae-sign" x="114" y="12" width="40" height="18" rx="2"/>
+        <text class="ae-sign-text" x="134" y="19.5">EXP-03</text>
+        <path class="ae-sign-barcode" d="M120 22v5M122 22v5M124.5 22v5M126.5 22v5M129 22v5M131.5 22v5M133.5 22v5M136 22v5M138 22v5M140.5 22v5M143 22v5M145 22v5M147.5 22v5"/>
+
+        <g class="ae-actors">
+            <!-- Leitura do código do local -->
+            <g class="ae-scan">
+                <path class="ae-scan-beam" d="M104 45L119 24h30z"/>
+                <line class="ae-scan-line" x1="118" y1="24.5" x2="150" y2="24.5"/>
+            </g>
+            <g class="ae-sign-ok">
+                <rect class="ae-sign-ok-frame" x="114" y="12" width="40" height="18" rx="2"/>
+                <circle class="ae-sign-ok-circle" cx="154" cy="12" r="6"/>
+                <path class="ae-sign-ok-check" d="M151.2 12.2l1.9 1.9l3.6-3.8"/>
+            </g>
+
+            <!-- Funcionário com a paleteira e o material empacotado -->
+            <g class="ae-load">
+                <g class="ae-leg ae-leg-back"><path d="M88 71l-1 26"/></g>
+                <g class="ae-leg ae-leg-front"><path d="M92 71l1 26"/></g>
+                <rect class="ae-worker-body" x="84.5" y="52" width="11" height="21" rx="3.5"/>
+                <circle class="ae-worker-head" cx="90" cy="46" r="5"/>
+                <path class="ae-worker-cap" d="M85 45a5 5 0 0 1 10 0z"/>
+                <path class="ae-worker-arm" d="M93 57l5 7"/>
+                <g class="ae-scanner">
+                    <path class="ae-worker-arm" d="M93 55l6-8"/>
+                    <rect class="ae-scanner-body" x="97" y="42" width="8" height="5" rx="1.2"/>
+                </g>
+
+                <path class="ae-jack-handle" d="M97 63l11 30"/>
+                <rect class="ae-jack-grip" x="94" y="61" width="7" height="3" rx="1.5"/>
+                <rect class="ae-jack-fork" x="106" y="93" width="52" height="3" rx="1"/>
+                <circle class="ae-jack-wheel" cx="108" cy="97.5" r="3"/>
+
+                <rect class="ae-pallet" x="112" y="88" width="46" height="5" rx="1"/>
+                <rect class="ae-box" x="114" y="68" width="21" height="20" rx="1.2"/>
+                <rect class="ae-box" x="136" y="68" width="21" height="20" rx="1.2"/>
+                <rect class="ae-box" x="124" y="50" width="22" height="18" rx="1.2"/>
+                <path class="ae-box-tape" d="M124.5 68v5M146.5 68v5M135 50v5"/>
+                <rect class="ae-box-label" x="117" y="77" width="8" height="6" rx="0.8"/>
+                <rect class="ae-box-label" x="139" y="77" width="8" height="6" rx="0.8"/>
+                <rect class="ae-box-label" x="127" y="58" width="8" height="6" rx="0.8"/>
+            </g>
+        </g>
+    </svg>
+
+    <div class="ae-caption" aria-hidden="true">
+        <span class="ae-caption-step ae-caption-move">LEVANDO À EXPEDIÇÃO</span>
+        <span class="ae-caption-step ae-caption-scan">LENDO CÓDIGO DO LOCAL</span>
+        <span class="ae-caption-step ae-caption-ready">PRONTO PARA EXPEDIÇÃO</span>
+    </div>
+</div>
