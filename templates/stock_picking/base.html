@@ -10,6 +10,14 @@
     {% block inventory_head %}{% endblock %}
 {% endblock %}
 
+{% block loading_animation %}
+    {# Cada etapa do inventário sobrescreve inventory_loading com a sua animação.
+       Etapas sem animação própria usam as caixas em carrossel. #}
+    {% block inventory_loading %}
+        {% include "loading/caixas.html" %}
+    {% endblock %}
+{% endblock %}
+
 {% block content %}
     
     <!-- TOP BAR -->
