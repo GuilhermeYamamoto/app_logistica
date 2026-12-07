@@ -1,0 +1,347 @@
+/* =========================================================
+   LOADING — SEPARAÇÃO
+   Marcação em templates/loading/separacao.html.
+
+   Ciclo (--sp-cycle):
+     10–50%  três itens saem da prateleira e caem na embalagem;
+             a cada item o prato afunda e o visor soma o peso
+     52–64%  visor pisca enquanto o peso estabiliza
+     66–75%  embalagem é fechada e o peso é conferido (✓)
+     92–100% cena some para recomeçar
+
+   Os estilos-base mostram o estado final (material separado e pesado),
+   que é o que aparece quando o usuário prefere menos movimento.
+========================================================= */
+
+.loading-sp {
+    --sp-cycle: 4.6s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+}
+
+.sp-scene {
+    display: block;
+    width: 240px;
+    height: 110px;
+    overflow: visible;
+}
+
+.sp-scene * {
+    transform-box: fill-box;
+}
+
+/* ---------- Chão e prateleira ---------- */
+
+.sp-ground {
+    stroke: rgba(255, 255, 255, 0.28);
+    stroke-width: 1;
+}
+
+.sp-shelf-post {
+    fill: #4b4466;
+}
+
+.sp-shelf-board {
+    fill: #7a7199;
+}
+
+.sp-bin-1 {
+    fill: #7c3aed;
+}
+
+.sp-bin-2 {
+    fill: #a78bfa;
+}
+
+/* ---------- Material ---------- */
+
+.sp-bolt-head,
+.sp-bolt-shaft {
+    fill: #cbd5e1;
+    stroke: #64748b;
+    stroke-width: 0.8;
+}
+
+.sp-bolt {
+    transform-origin: 50% 50%;
+}
+
+/* Destino de todos: dentro da embalagem, em (165, 73) */
+.sp-bolt-1 {
+    transform: translate(143px, 40px) rotate(180deg);
+    animation: sp-bolt-1 var(--sp-cycle) infinite;
+}
+
+.sp-bolt-2 {
+    transform: translate(127px, 40px) rotate(180deg);
+    animation: sp-bolt-2 var(--sp-cycle) infinite;
+}
+
+.sp-bolt-3 {
+    transform: translate(111px, 40px) rotate(180deg);
+    animation: sp-bolt-3 var(--sp-cycle) infinite;
+}
+
+/* ---------- Balança e embalagem ---------- */
+
+.sp-scale-base {
+    fill: #4b4466;
+}
+
+.sp-scale-pole {
+    fill: #4b4466;
+}
+
+.sp-scale-plate {
+    fill: #cbd5e1;
+}
+
+.sp-weigh {
+    animation: sp-weigh-dip var(--sp-cycle) infinite;
+}
+
+.sp-box-body {
+    fill: #e2ad72;
+    stroke: #9a6432;
+    stroke-width: 1.5;
+}
+
+.sp-box-label {
+    fill: rgba(255, 255, 255, 0.9);
+}
+
+.sp-flap {
+    fill: #c4854a;
+    stroke: #9a6432;
+    stroke-width: 1;
+}
+
+.sp-flap-left {
+    transform-origin: 0 100%;
+    transform: rotate(0deg);
+    animation: sp-flap-left var(--sp-cycle) ease-in-out infinite;
+}
+
+.sp-flap-right {
+    transform-origin: 100% 100%;
+    transform: rotate(0deg);
+    animation: sp-flap-right var(--sp-cycle) ease-in-out infinite;
+}
+
+.sp-tape {
+    fill: #f4e2bb;
+    transform-origin: 50% 0;
+    animation: sp-tape var(--sp-cycle) ease-out infinite;
+}
+
+/* ---------- Visor ---------- */
+
+.sp-display {
+    fill: #1e1b2e;
+    stroke: #7a7199;
+    stroke-width: 1.2;
+}
+
+.sp-display-value {
+    fill: #34d399;
+    font-family: "Consolas", "Courier New", ui-monospace, monospace;
+    font-size: 9px;
+    font-weight: 700;
+    text-anchor: end;
+}
+
+.sp-display-unit {
+    fill: rgba(52, 211, 153, 0.7);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+    font-size: 6px;
+    font-weight: 700;
+}
+
+.sp-display-values {
+    transform: translateY(-42px);
+    animation: sp-display-count var(--sp-cycle) infinite;
+}
+
+.sp-ok {
+    transform-origin: 50% 50%;
+    animation: sp-ok var(--sp-cycle) infinite;
+}
+
+.sp-ok-circle {
+    fill: #10b981;
+    stroke: #ffffff;
+    stroke-width: 1.6;
+}
+
+.sp-ok-check {
+    fill: none;
+    stroke: #ffffff;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* ---------- Cena inteira (aparece e some a cada ciclo) ---------- */
+
+.sp-actors {
+    animation: sp-scene-fade var(--sp-cycle) linear infinite;
+}
+
+/* ---------- Legenda ---------- */
+
+.sp-caption {
+    position: relative;
+    width: 240px;
+    height: 16px;
+}
+
+.sp-caption-step {
+    position: absolute;
+    inset: 0;
+    color: rgba(255, 255, 255, 0.92);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    line-height: 16px;
+    text-align: center;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+.sp-caption-pick {
+    opacity: 0;
+    animation: sp-caption-pick var(--sp-cycle) linear infinite;
+}
+
+.sp-caption-weigh {
+    opacity: 0;
+    animation: sp-caption-weigh var(--sp-cycle) linear infinite;
+}
+
+.sp-caption-done {
+    opacity: 1;
+    animation: sp-caption-done var(--sp-cycle) linear infinite;
+}
+
+/* ---------- Keyframes ---------- */
+
+@keyframes sp-scene-fade {
+    0% { opacity: 0; }
+    5%, 92% { opacity: 1; }
+    100% { opacity: 0; }
+}
+
+/* Cada item sobe em arco a partir da prateleira e cai na embalagem */
+@keyframes sp-bolt-1 {
+    0%, 10% {
+        transform: translate(0, 0) rotate(0deg);
+        animation-timing-function: ease-out;
+    }
+    15% {
+        transform: translate(72px, -26px) rotate(150deg);
+        animation-timing-function: ease-in;
+    }
+    20%, 100% { transform: translate(143px, 40px) rotate(180deg); }
+}
+
+@keyframes sp-bolt-2 {
+    0%, 24% {
+        transform: translate(0, 0) rotate(0deg);
+        animation-timing-function: ease-out;
+    }
+    29% {
+        transform: translate(64px, -26px) rotate(150deg);
+        animation-timing-function: ease-in;
+    }
+    34%, 100% { transform: translate(127px, 40px) rotate(180deg); }
+}
+
+@keyframes sp-bolt-3 {
+    0%, 38% {
+        transform: translate(0, 0) rotate(0deg);
+        animation-timing-function: ease-out;
+    }
+    43% {
+        transform: translate(56px, -26px) rotate(150deg);
+        animation-timing-function: ease-in;
+    }
+    48%, 100% { transform: translate(111px, 40px) rotate(180deg); }
+}
+
+@keyframes sp-weigh-dip {
+    0%, 20% { transform: translateY(0); }
+    21% { transform: translateY(1.8px); }
+    23%, 34% { transform: translateY(0); }
+    35% { transform: translateY(1.8px); }
+    37%, 48% { transform: translateY(0); }
+    49% { transform: translateY(1.8px); }
+    51%, 100% { transform: translateY(0); }
+}
+
+/* Valores empilhados a cada 14px: 0,00 → 4,15 → 8,30 → 12,45 */
+@keyframes sp-display-count {
+    0%, 20% { transform: translateY(0); }
+    22.5%, 34% { transform: translateY(-14px); }
+    36.5%, 48% { transform: translateY(-28px); }
+    50.5% { transform: translateY(-42px); opacity: 1; }
+    54% { transform: translateY(-42px); opacity: 0.25; }
+    57% { transform: translateY(-42px); opacity: 1; }
+    60% { transform: translateY(-42px); opacity: 0.25; }
+    63%, 100% { transform: translateY(-42px); opacity: 1; }
+}
+
+@keyframes sp-flap-left {
+    0%, 66% { transform: rotate(-135deg); }
+    71%, 100% { transform: rotate(0deg); }
+}
+
+@keyframes sp-flap-right {
+    0%, 67% { transform: rotate(135deg); }
+    72%, 100% { transform: rotate(0deg); }
+}
+
+@keyframes sp-tape {
+    0%, 72% { transform: scaleY(0); }
+    76%, 100% { transform: scaleY(1); }
+}
+
+@keyframes sp-ok {
+    0%, 66% {
+        opacity: 0;
+        transform: scale(0);
+    }
+    70% {
+        opacity: 1;
+        transform: scale(1.25);
+    }
+    73%, 100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@keyframes sp-caption-pick {
+    0% { opacity: 0; }
+    5%, 49% { opacity: 1; }
+    52%, 100% { opacity: 0; }
+}
+
+@keyframes sp-caption-weigh {
+    0%, 50% { opacity: 0; }
+    53%, 63% { opacity: 1; }
+    66%, 100% { opacity: 0; }
+}
+
+@keyframes sp-caption-done {
+    0%, 65% { opacity: 0; }
+    68%, 92% { opacity: 1; }
+    100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .loading-sp * {
+        animation: none !important;
+    }
+}
