@@ -1,0 +1,80 @@
+{# Loading do Beneficiamento (CSS em css/loading/beneficiamento.css).
+   Conta o processo da etapa: o lote montado vai pela talha até o tanque,
+   é mergulhado no banho de tratamento superficial (bolhas), sai com o
+   acabamento novo (cor diferente, brilho) e é liberado. #}
+<div class="loading-bn" role="status" aria-label="Carregando beneficiamento">
+    <svg class="bn-scene" viewBox="0 0 240 110" aria-hidden="true" focusable="false">
+        <defs>
+            <clipPath id="bnLiquidClip">
+                <rect x="83" y="62" width="74" height="35"/>
+            </clipPath>
+        </defs>
+
+        <!-- Trilho da talha e chão (fixos) -->
+        <rect class="bn-rail" x="8" y="8" width="224" height="3" rx="1.5"/>
+        <path class="bn-rail-post" d="M12 11v89M228 11v89"/>
+        <line class="bn-ground" x1="0" y1="100.5" x2="240" y2="100.5"/>
+
+        <g class="bn-actors">
+            <!-- Talha com o cesto do lote -->
+            <g class="bn-carriage">
+                <rect class="bn-trolley" x="112" y="5" width="16" height="7" rx="2"/>
+                <rect class="bn-cable" x="119.2" y="12" width="1.6" height="8"/>
+
+                <g class="bn-basket">
+                    <path class="bn-hook" d="M103 30l17-10l17 10"/>
+
+                    <g class="bn-bolt"><rect x="104" y="37" width="7" height="2.5" rx="0.6"/><rect x="106.25" y="39.5" width="2.5" height="13"/></g>
+                    <g class="bn-bolt"><rect x="112" y="35" width="7" height="2.5" rx="0.6"/><rect x="114.25" y="37.5" width="2.5" height="15"/></g>
+                    <g class="bn-bolt"><rect x="120" y="38" width="7" height="2.5" rx="0.6"/><rect x="122.25" y="40.5" width="2.5" height="12"/></g>
+                    <g class="bn-bolt"><rect x="128" y="36" width="7" height="2.5" rx="0.6"/><rect x="130.25" y="38.5" width="2.5" height="14"/></g>
+
+                    <rect class="bn-basket-frame" x="100" y="30" width="40" height="24" rx="2"/>
+                    <path class="bn-basket-mesh" d="M108 31v22M116 31v22M124 31v22M132 31v22M101 42h38"/>
+                    <path class="bn-lot-string" d="M140 33l4 3"/>
+                    <rect class="bn-lot-tag" x="141" y="35" width="10" height="7" rx="1"/>
+
+                    <g class="bn-sparkle bn-sparkle-1"><path d="M110 26l1 2.6l2.6 1l-2.6 1l-1 2.6l-1-2.6l-2.6-1l2.6-1z"/></g>
+                    <g class="bn-sparkle bn-sparkle-2"><path d="M131 24l0.8 2l2 0.8l-2 0.8l-0.8 2l-0.8-2l-2-0.8l2-0.8z"/></g>
+                </g>
+
+                <!-- Gotas do banho ao sair -->
+                <circle class="bn-drip bn-drip-1" cx="110" cy="56" r="1.4"/>
+                <circle class="bn-drip bn-drip-2" cx="128" cy="56" r="1.4"/>
+            </g>
+        </g>
+
+        <!-- Tanque do banho -->
+        <g class="bn-liquid">
+            <rect class="bn-liquid-body" x="83" y="64" width="74" height="33"/>
+            <g clip-path="url(#bnLiquidClip)">
+                <path class="bn-wave" d="M63 64q5-3 10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0v3H63z"/>
+            </g>
+            <g class="bn-bubbles" clip-path="url(#bnLiquidClip)">
+                <circle class="bn-bubble bn-bubble-1" cx="94" cy="94" r="1.8"/>
+                <circle class="bn-bubble bn-bubble-2" cx="106" cy="94" r="1.3"/>
+                <circle class="bn-bubble bn-bubble-3" cx="121" cy="94" r="2"/>
+                <circle class="bn-bubble bn-bubble-4" cx="135" cy="94" r="1.4"/>
+                <circle class="bn-bubble bn-bubble-5" cx="148" cy="94" r="1.7"/>
+            </g>
+        </g>
+        <path class="bn-tank" d="M81 58v40q0 2 2 2h74q2 0 2-2V58"/>
+        <rect class="bn-tank-rim" x="78" y="56" width="84" height="3.5" rx="1.5"/>
+        <path class="bn-tank-sign-post" d="M181 86v14"/>
+        <rect class="bn-tank-sign" x="166" y="76" width="30" height="11" rx="2"/>
+        <text class="bn-tank-sign-text" x="181" y="83.6">BANHO</text>
+
+        <g class="bn-actors">
+            <g class="bn-done">
+                <circle class="bn-done-circle" cx="154" cy="28" r="6.5"/>
+                <path class="bn-done-check" d="M151 28.2l2 2l3.8-4"/>
+            </g>
+        </g>
+    </svg>
+
+    <div class="bn-caption" aria-hidden="true">
+        <span class="bn-caption-step bn-caption-carry">LEVANDO LOTE AO BANHO</span>
+        <span class="bn-caption-step bn-caption-bath">TRATAMENTO NO BANHO</span>
+        <span class="bn-caption-step bn-caption-done">MATERIAL TRATADO</span>
+    </div>
+</div>

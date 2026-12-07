@@ -1,0 +1,418 @@
+/* =========================================================
+   LOADING — BENEFICIAMENTO
+   Marcação em templates/loading/beneficiamento.html.
+
+   Ciclo (--bn-cycle):
+     0–20%   talha leva o cesto do lote pelo trilho até o tanque
+     22–34%  cesto desce e mergulha no banho
+     34–58%  tratamento: bolhas sobem e os parafusos mudam de acabamento
+             (aço cru → zincado amarelo), visível pelo líquido
+     58–70%  cesto sobe, pingando
+     66–76%  brilho do acabamento novo
+     74–80%  material tratado (✓)
+     92–100% cena some para recomeçar
+
+   Os estilos-base mostram o estado final (lote tratado, fora do banho),
+   que é o que aparece quando o usuário prefere menos movimento.
+========================================================= */
+
+.loading-bn {
+    --bn-cycle: 5s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+}
+
+.bn-scene {
+    display: block;
+    width: 240px;
+    height: 110px;
+    overflow: visible;
+}
+
+.bn-scene * {
+    transform-box: fill-box;
+}
+
+/* ---------- Trilho e chão ---------- */
+
+.bn-rail {
+    fill: #7a7199;
+}
+
+.bn-rail-post {
+    fill: none;
+    stroke: #4b4466;
+    stroke-width: 3;
+}
+
+.bn-ground {
+    stroke: rgba(255, 255, 255, 0.28);
+    stroke-width: 1;
+}
+
+/* ---------- Talha e cesto ---------- */
+
+.bn-carriage {
+    animation: bn-carriage var(--bn-cycle) ease-in-out infinite;
+}
+
+.bn-trolley {
+    fill: #f97316;
+}
+
+.bn-cable {
+    fill: #cbd5e1;
+    transform-origin: 50% 0;
+    animation: bn-cable var(--bn-cycle) ease-in-out infinite;
+}
+
+.bn-basket {
+    animation: bn-basket var(--bn-cycle) ease-in-out infinite;
+}
+
+.bn-hook {
+    fill: none;
+    stroke: #cbd5e1;
+    stroke-width: 1.4;
+    stroke-linejoin: round;
+}
+
+.bn-basket-frame {
+    fill: rgba(255, 255, 255, 0.06);
+    stroke: #cbd5e1;
+    stroke-width: 2;
+}
+
+.bn-basket-mesh {
+    fill: none;
+    stroke: rgba(203, 213, 225, 0.55);
+    stroke-width: 1;
+}
+
+.bn-lot-string {
+    fill: none;
+    stroke: #cbd5e1;
+    stroke-width: 0.8;
+}
+
+.bn-lot-tag {
+    fill: #ffffff;
+    stroke: #7c3aed;
+    stroke-width: 1.2;
+}
+
+/* Parafusos: aço cru → acabamento zincado (amarelo) */
+.bn-bolt rect {
+    fill: #fbbf24;
+    stroke: #b45309;
+    stroke-width: 0.7;
+    animation: bn-bolt-finish var(--bn-cycle) linear infinite;
+}
+
+.bn-sparkle {
+    fill: #ffffff;
+    transform-origin: 50% 50%;
+    animation: bn-sparkle var(--bn-cycle) infinite;
+}
+
+.bn-sparkle-2 {
+    animation-name: bn-sparkle-late;
+}
+
+.bn-drip {
+    fill: #7dd3fc;
+    opacity: 0;
+    animation: bn-drip-1 var(--bn-cycle) ease-in infinite;
+}
+
+.bn-drip-2 {
+    animation-name: bn-drip-2;
+}
+
+/* ---------- Tanque e banho ---------- */
+
+.bn-tank {
+    fill: none;
+    stroke: #a5b4fc;
+    stroke-width: 2.6;
+    stroke-linejoin: round;
+}
+
+.bn-tank-rim {
+    fill: #7a7199;
+}
+
+.bn-tank-sign-post {
+    fill: none;
+    stroke: #4b4466;
+    stroke-width: 2;
+}
+
+.bn-tank-sign {
+    fill: #1e1b2e;
+    stroke: #38bdf8;
+    stroke-width: 1;
+}
+
+.bn-tank-sign-text {
+    fill: #7dd3fc;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+    font-size: 5.6px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-anchor: middle;
+}
+
+.bn-liquid {
+    animation: bn-liquid-level var(--bn-cycle) ease-in-out infinite;
+}
+
+.bn-liquid-body {
+    fill: rgba(56, 189, 248, 0.42);
+}
+
+.bn-wave {
+    fill: rgba(125, 211, 252, 0.75);
+    animation: bn-wave 1.1s linear infinite;
+}
+
+.bn-bubbles {
+    opacity: 0;
+    animation: bn-bubbles-on var(--bn-cycle) linear infinite;
+}
+
+.bn-bubble {
+    fill: none;
+    stroke: rgba(255, 255, 255, 0.85);
+    stroke-width: 0.9;
+    animation: bn-bubble-rise 1.1s ease-in infinite;
+}
+
+.bn-bubble-2 { animation-delay: -0.35s; }
+.bn-bubble-3 { animation-delay: -0.7s; }
+.bn-bubble-4 { animation-delay: -0.2s; }
+.bn-bubble-5 { animation-delay: -0.55s; }
+
+/* ---------- Material tratado ---------- */
+
+.bn-done {
+    transform-origin: 50% 50%;
+    animation: bn-done var(--bn-cycle) infinite;
+}
+
+.bn-done-circle {
+    fill: #10b981;
+    stroke: #ffffff;
+    stroke-width: 1.6;
+}
+
+.bn-done-check {
+    fill: none;
+    stroke: #ffffff;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* ---------- Cena inteira (aparece e some a cada ciclo) ---------- */
+
+.bn-actors {
+    animation: bn-scene-fade var(--bn-cycle) linear infinite;
+}
+
+/* ---------- Legenda ---------- */
+
+.bn-caption {
+    position: relative;
+    width: 240px;
+    height: 16px;
+}
+
+.bn-caption-step {
+    position: absolute;
+    inset: 0;
+    color: rgba(255, 255, 255, 0.92);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    line-height: 16px;
+    text-align: center;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+.bn-caption-carry {
+    opacity: 0;
+    animation: bn-caption-carry var(--bn-cycle) linear infinite;
+}
+
+.bn-caption-bath {
+    opacity: 0;
+    animation: bn-caption-bath var(--bn-cycle) linear infinite;
+}
+
+.bn-caption-done {
+    opacity: 1;
+    animation: bn-caption-done var(--bn-cycle) linear infinite;
+}
+
+/* ---------- Keyframes ---------- */
+
+@keyframes bn-scene-fade {
+    0% { opacity: 0; }
+    5%, 92% { opacity: 1; }
+    100% { opacity: 0; }
+}
+
+@keyframes bn-carriage {
+    0% { transform: translateX(-90px); }
+    20%, 100% { transform: translateX(0); }
+}
+
+/* Cabo de 8px; mergulhado fica com 48px (o cesto desce 40px) */
+@keyframes bn-cable {
+    0%, 22% { transform: scaleY(1); }
+    34%, 58% { transform: scaleY(6); }
+    70%, 100% { transform: scaleY(1); }
+}
+
+@keyframes bn-basket {
+    0%, 22% { transform: translateY(0); }
+    34%, 58% { transform: translateY(40px); }
+    70%, 100% { transform: translateY(0); }
+}
+
+@keyframes bn-liquid-level {
+    0%, 28% { transform: translateY(0); }
+    34%, 58% { transform: translateY(-2px); }
+    64%, 100% { transform: translateY(0); }
+}
+
+@keyframes bn-bolt-finish {
+    0%, 38% {
+        fill: #94a3b8;
+        stroke: #475569;
+    }
+    56%, 100% {
+        fill: #fbbf24;
+        stroke: #b45309;
+    }
+}
+
+@keyframes bn-wave {
+    from { transform: translateX(0); }
+    to { transform: translateX(10px); }
+}
+
+@keyframes bn-bubbles-on {
+    0%, 33% { opacity: 0; }
+    37%, 57% { opacity: 1; }
+    60%, 100% { opacity: 0; }
+}
+
+@keyframes bn-bubble-rise {
+    0% {
+        opacity: 0;
+        transform: translateY(0);
+    }
+    15% { opacity: 1; }
+    100% {
+        opacity: 0;
+        transform: translateY(-30px);
+    }
+}
+
+@keyframes bn-drip-1 {
+    0%, 66% {
+        opacity: 0;
+        transform: translateY(0);
+    }
+    67% { opacity: 1; }
+    73%, 100% {
+        opacity: 0;
+        transform: translateY(9px);
+    }
+}
+
+@keyframes bn-drip-2 {
+    0%, 70% {
+        opacity: 0;
+        transform: translateY(0);
+    }
+    71% { opacity: 1; }
+    77%, 100% {
+        opacity: 0;
+        transform: translateY(9px);
+    }
+}
+
+@keyframes bn-sparkle {
+    0%, 66% {
+        opacity: 0;
+        transform: scale(0) rotate(0deg);
+    }
+    70% {
+        opacity: 1;
+        transform: scale(1.3) rotate(45deg);
+    }
+    74%, 100% {
+        opacity: 1;
+        transform: scale(1) rotate(45deg);
+    }
+}
+
+@keyframes bn-sparkle-late {
+    0%, 70% {
+        opacity: 0;
+        transform: scale(0) rotate(0deg);
+    }
+    74% {
+        opacity: 1;
+        transform: scale(1.3) rotate(45deg);
+    }
+    78%, 100% {
+        opacity: 1;
+        transform: scale(1) rotate(45deg);
+    }
+}
+
+@keyframes bn-done {
+    0%, 74% {
+        opacity: 0;
+        transform: scale(0);
+    }
+    78% {
+        opacity: 1;
+        transform: scale(1.25);
+    }
+    81%, 100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@keyframes bn-caption-carry {
+    0% { opacity: 0; }
+    5%, 21% { opacity: 1; }
+    24%, 100% { opacity: 0; }
+}
+
+@keyframes bn-caption-bath {
+    0%, 22% { opacity: 0; }
+    25%, 60% { opacity: 1; }
+    63%, 100% { opacity: 0; }
+}
+
+@keyframes bn-caption-done {
+    0%, 61% { opacity: 0; }
+    64%, 92% { opacity: 1; }
+    100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .loading-bn * {
+        animation: none !important;
+    }
+}
