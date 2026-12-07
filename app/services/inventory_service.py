@@ -105,6 +105,12 @@ class InventoryService:
                 "template": "stock_picking/faturamento.html"
             },
             {
+                "key": "beneficiamento",
+                "name": "Beneficiamento",
+                "picking_type_id": 274, # O beneficiamento lê o modelo "beneficiamento" (ver InventoryBeneficiamentoService), não stock.picking
+                "template": "stock_picking/beneficiamento.html"
+            },
+            {
                 "key": "entrega-retira",
                 "name": "Entrega Retira",
                 "picking_type_id": 140,
@@ -1235,6 +1241,72 @@ class InventoryService:
             ) from error
 
     ####################################
+    #  DOCUMENTO DE ETIQUETA PARA O IOT
+    ####################################
+    #
+    #  Gera no Odoo (ir.actions.report.iot_render) o documento da etiqueta
+    #  informada para os registros res_ids e monta a requisição que o
+    #  navegador envia ao IoT (/hw_drivers/action).
+    #
+    #  Retorna {"session_id", "iot_url", "payload"}. Faults do XML-RPC não
+    #  são tratados aqui: cada chamador converte o erro na sua mensagem.
+    #
+    ####################################
+    IOT_LABEL_DEVICE = "Qualidade - Argox OS-214EX PPLA"
+
+    @staticmethod
+    def render_iot_label(client, report_id, res_ids, device_id=IOT_LABEL_DEVICE):
+        resultado = client.execute("ir.actions.report", "iot_render", report_id, res_ids, {"device_id": device_id})
+        print("Resultado recebido do Odoo:")
+        print(resultado)
+        # ========================================================
+        # VALIDA RETORNO DO ODOO
+        # ========================================================
+        if not resultado:
+            raise HTTPException(status_code=500, detail="O Odoo não retornou dados para impressão.")
+        if not isinstance(resultado, (list, tuple)):
+            raise HTTPException(status_code=500, detail=(f"Resposta inesperada do Odoo: " f"{type(resultado).__name__}"))
+        if len(resultado) < 3:
+            raise HTTPException(status_code=500, detail=(f"Resposta inválida do Odoo. " f"Esperado pelo menos 3 valores, " f"recebido: {len(resultado)}"))
+        # ========================================================
+        # SEPARA RETORNO DO IOT_RENDER
+        # ========================================================
+        iot_host = resultado[0]
+        device_identifier = resultado[1]
+        pdf_base64 = resultado[2]
+        print("IoT Host:", iot_host)
+        print("Device:", device_identifier)
+        print("Documento recebido:", bool(pdf_base64))
+        if not iot_host:
+            raise HTTPException(status_code=500, detail="O Odoo não retornou o endereço do IoT.")
+        if not device_identifier:
+            raise HTTPException(status_code=500, detail="O Odoo não retornou o identificador da impressora.")
+        if not pdf_base64:
+            raise HTTPException(status_code=500, detail="O Odoo não retornou o documento para impressão.")
+        # ========================================================
+        # MONTA REQUISIÇÃO PARA O IOT
+        # ========================================================
+        session_id = str(uuid.uuid4())
+        payload = {
+            "params": {
+                "data": json.dumps({
+                    "document": pdf_base64,
+                }),
+                "device_identifier": device_identifier,
+                "session_id": session_id,
+            }
+        }
+        iot_url = f"https://{iot_host}/hw_drivers/action"
+        print("URL do IoT:", iot_url)
+        print("Device:", device_identifier)
+        print("Session ID:", session_id)
+        return {
+            "session_id": session_id,
+            "iot_url": iot_url,
+            "payload": payload,
+        }
+
+    ####################################
     #  IMPRESSÃO DA ETIQUETA DE QUALIDADE ou SEPARAÇÃO
     ####################################
     #
@@ -1262,50 +1334,7 @@ class InventoryService:
             elif picking_type_id[0].get("picking_type_id")[0] == 120:
                 id_etiqueta = 1367 # Etiqueta de Separação
             print("Etiqueta ID:", id_etiqueta)
-            resultado = client.execute("ir.actions.report", "iot_render", id_etiqueta, [picking_id], {"device_id": "Qualidade - Argox OS-214EX PPLA"})
-            print("Resultado recebido do Odoo:")
-            print(resultado)
-            # ========================================================
-            # VALIDA RETORNO DO ODOO
-            # ========================================================
-            if not resultado:
-                raise HTTPException(status_code=500, detail="O Odoo não retornou dados para impressão.")
-            if not isinstance(resultado, (list, tuple)):
-                raise HTTPException(status_code=500, detail=(f"Resposta inesperada do Odoo: " f"{type(resultado).__name__}"))
-            if len(resultado) < 3:
-                raise HTTPException(status_code=500, detail=(f"Resposta inválida do Odoo. " f"Esperado pelo menos 3 valores, " f"recebido: {len(resultado)}"))
-            # ========================================================
-            # SEPARA RETORNO DO IOT_RENDER
-            # ========================================================
-            iot_host = resultado[0]
-            device_identifier = resultado[1]
-            pdf_base64 = resultado[2]
-            print("IoT Host:", iot_host)
-            print("Device:", device_identifier)
-            print("Documento recebido:", bool(pdf_base64))
-            if not iot_host:
-                raise HTTPException(status_code=500, detail="O Odoo não retornou o endereço do IoT.")
-            if not device_identifier:
-                raise HTTPException(status_code=500, detail="O Odoo não retornou o identificador da impressora.")
-            if not pdf_base64:
-                raise HTTPException(status_code=500, detail="O Odoo não retornou o documento para impressão.")
-            # ========================================================
-            # MONTA REQUISIÇÃO PARA O IOT
-            # ========================================================
-            session_id = str(uuid.uuid4())
-            payload = {
-                "params": {
-                    "data": json.dumps({
-                        "document": pdf_base64,
-                    }),
-                    "device_identifier": device_identifier,
-                    "session_id": session_id,
-                }
-            }
-            iot_url = f"https://{iot_host}/hw_drivers/action"
-            print("URL do IoT:", iot_url)
-            print("Device:", device_identifier)
-            print("Session ID:", session_id)
+            iot_print = InventoryService.render_iot_label(client, id_etiqueta, [picking_id])
             # ========================================================
             # RETORNA OS DADOS PARA O NAVEGADOR
             # ========================================================
@@ -1316,9 +1345,7 @@ class InventoryService:
                 "success": True,
                 "message": "Dados da etiqueta gerados para impressão.",
                 "picking_id": picking_id,
-                "session_id": session_id,
-                "iot_url": iot_url,
-                "payload": payload,
+                **iot_print,
             }
         # ============================================================
         # ERRO DO ODOO

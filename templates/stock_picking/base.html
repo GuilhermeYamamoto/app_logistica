@@ -37,6 +37,7 @@
         </div>
     </header>
 
+    {% block inventory_body %}
     <!-- DASHBOARD -->
     <section class="dashboard" aria-label="Resumo da etapa">
         <button class="dashboard-card pending active" data-filter="pendentes" type="button">
@@ -76,6 +77,7 @@
             <p>Não existem registros nesta categoria.</p>
         </div>
     </main>
+    {% endblock %}
 
     <!-- CHAT PANEL -->
     <aside id="chatPanel" class="chat-panel hidden" aria-hidden="true">

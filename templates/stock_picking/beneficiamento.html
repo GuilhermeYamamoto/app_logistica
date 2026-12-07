@@ -1,0 +1,332 @@
+{% extends "stock_picking/base.html" %}
+
+{% block title %}Beneficiamento{% endblock %}
+
+{% block inventory_head %}
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', path='css/stock_picking/beneficiamento.css') }}?v={{ static_asset_version('css/stock_picking/beneficiamento.css') }}">
+{% endblock %}
+
+{% block inventory_body %}
+    {% set kanban_stages = records.stages or [] %}
+
+    <div id="beneficiamentoKanbanView">
+    <!-- DASHBOARD: uma caixa por coluna do kanban (stage_id do modelo beneficiamento) -->
+    <section class="dashboard beneficiamento-dashboard" aria-label="Etapas do beneficiamento">
+        {% for kanban_stage in kanban_stages %}
+            <button
+                class="dashboard-card {{ kanban_stage.tone }}{% if loop.first %} active{% endif %}"
+                type="button"
+                data-kanban-stage="{{ kanban_stage.id }}"
+                aria-controls="kanbanColumn{{ kanban_stage.id }}"
+            >
+                <span class="dashboard-label">{{ kanban_stage.name | upper }}</span>
+                <strong data-kanban-count="{{ kanban_stage.id }}">0</strong>
+            </button>
+        {% endfor %}
+    </section>
+
+    <!-- KANBAN -->
+    <main class="main-content">
+        <div class="content-header">
+            <div>
+                <h2>KANBAN DO BENEFICIAMENTO</h2>
+                <span id="kanbanResultCount">0 registros</span>
+            </div>
+        </div>
+
+        <section id="kanbanBoard" class="kanban-board" aria-live="polite">
+            {% for kanban_stage in kanban_stages %}
+                <section
+                    id="kanbanColumn{{ kanban_stage.id }}"
+                    class="kanban-column kanban-column--{{ kanban_stage.tone }}{% if loop.first %} is-active{% endif %}"
+                    data-kanban-column="{{ kanban_stage.id }}"
+                    aria-label="{{ kanban_stage.name }}"
+                >
+                    <header class="kanban-column-header">
+                        <h3>{{ kanban_stage.name | upper }}</h3>
+                        <span class="kanban-column-count" data-kanban-column-count="{{ kanban_stage.id }}">0</span>
+                    </header>
+
+                    <div class="kanban-column-list" data-kanban-list="{{ kanban_stage.id }}"></div>
+
+                    <div class="kanban-column-empty hidden" data-kanban-empty="{{ kanban_stage.id }}">
+                        <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16 9.5"/></svg>
+                        <span>Nenhum registro nesta etapa.</span>
+                    </div>
+                </section>
+            {% endfor %}
+        </section>
+    </main>
+    </div>
+
+    <!-- PICKING: aberto ao clicar em um card do kanban (preenchido pelo beneficiamento.js) -->
+    <main id="beneficiamentoDetailView" class="main-content beneficiamento-detail hidden" aria-live="polite">
+        <div class="content-header">
+            <div>
+                <button id="beneficiamentoDetailBack" class="beneficiamento-back" type="button">
+                    <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6L8.5 12l6 6"/></svg>
+                    VOLTAR AO KANBAN
+                </button>
+            </div>
+        </div>
+
+        <article id="beneficiamentoDetailCard" class="picking-card beneficiamento-card beneficiamento-detail-card">
+            <header class="beneficiamento-detail-header">
+                <div class="beneficiamento-detail-title">
+                    <span class="beneficiamento-detail-kicker">PICKING</span>
+                    <h2 data-detail="reference">-</h2>
+                    <div class="beneficiamento-card-statuses" data-detail="statuses"></div>
+                </div>
+                <div class="beneficiamento-detail-date">
+                    <small>DATA ENTREGA SO</small>
+                    <strong data-detail="deliveryDate">-</strong>
+                </div>
+            </header>
+
+            <!-- Estágios do kanban (beneficiamento.stage), destacando o atual -->
+            <ol class="beneficiamento-stage-track" data-detail="stageTrack" aria-label="Estágio do beneficiamento">
+                {% for kanban_stage in kanban_stages %}
+                    <li class="beneficiamento-stage-step beneficiamento-stage-step--{{ kanban_stage.tone }}" data-stage-step="{{ kanban_stage.id }}">
+                        <span class="beneficiamento-stage-dot">{{ loop.index }}</span>
+                        <span class="beneficiamento-stage-name">{{ kanban_stage.name | upper }}</span>
+                    </li>
+                {% endfor %}
+            </ol>
+
+            <!-- Produtos e tratamento (corpo do card no kanban do Odoo) -->
+            <section class="beneficiamento-detail-products" aria-label="Produtos do beneficiamento">
+                <div class="beneficiamento-detail-tile beneficiamento-detail-tile--product">
+                    <span>Produto de Envio</span>
+                    <strong data-detail="productSend">-</strong>
+                </div>
+                <div class="beneficiamento-detail-tile beneficiamento-detail-tile--product">
+                    <span>Produto de Retorno</span>
+                    <strong data-detail="productReturn">-</strong>
+                </div>
+                <div class="beneficiamento-detail-tile beneficiamento-detail-tile--product">
+                    <span>Tratamento Superficial</span>
+                    <strong data-detail="treatment">-</strong>
+                </div>
+            </section>
+
+            <section class="beneficiamento-detail-grid" aria-label="Informações do picking">
+                <div class="beneficiamento-detail-tile">
+                    <span>Picking de Origem</span>
+                    <strong data-detail="pickingName">-</strong>
+                </div>
+                <!-- Campo editável: lista de fornecedores (res.partner) com busca por nome -->
+                <div class="beneficiamento-detail-tile beneficiamento-editable-tile beneficiamento-supplier-tile" data-detail-tile="supplier" data-supplier-field>
+                    <span>Fornecedor</span>
+                    <button type="button" class="beneficiamento-editable-value" data-supplier-trigger aria-label="Editar fornecedor" aria-haspopup="listbox" aria-expanded="false" title="Clique para editar">
+                        <strong data-detail="supplier">-</strong>
+                        <svg class="ui-icon beneficiamento-editable-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
+                    </button>
+                    <div class="beneficiamento-supplier-popover hidden" data-supplier-popover>
+                        <div class="beneficiamento-supplier-search">
+                            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+                            <input type="search" placeholder="Buscar fornecedor pelo nome..." autocomplete="off" aria-label="Buscar fornecedor" data-supplier-search>
+                        </div>
+                        <div class="beneficiamento-supplier-list" role="listbox" aria-label="Fornecedores" data-supplier-list></div>
+                        <p class="beneficiamento-supplier-message" data-supplier-message>Carregando fornecedores...</p>
+                    </div>
+                </div>
+                <div class="beneficiamento-detail-tile">
+                    <span>Quantidade da Demanda</span>
+                    <strong data-detail="expectedQuantity">-</strong>
+                </div>
+                <!-- Campos editáveis (quantidade concluída, peso e volumes): clique no valor para alterar no Odoo -->
+                <div class="beneficiamento-detail-tile beneficiamento-editable-tile" data-detail-tile="receivedQuantity" data-inline-field="receivedQuantity">
+                    <span>Quantidade Concluída</span>
+                    <button type="button" class="beneficiamento-editable-value" data-inline-trigger aria-label="Editar quantidade concluída" title="Clique para editar">
+                        <strong data-detail="receivedQuantity">-</strong>
+                        <svg class="ui-icon beneficiamento-editable-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
+                    </button>
+                    <form class="beneficiamento-inline-form hidden" data-inline-form novalidate>
+                        <input type="number" inputmode="decimal" min="0" step="any" aria-label="Quantidade Concluída" data-inline-input>
+                        <small class="beneficiamento-inline-unit" data-inline-unit>-</small>
+                        <button type="submit" class="beneficiamento-inline-button beneficiamento-inline-save" aria-label="Salvar" title="Salvar (Enter)">
+                            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 7"/></svg>
+                        </button>
+                        <button type="button" class="beneficiamento-inline-button beneficiamento-inline-cancel" aria-label="Cancelar edição" title="Cancelar (Esc)" data-inline-cancel>
+                            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                        </button>
+                    </form>
+                </div>
+                <div class="beneficiamento-detail-tile beneficiamento-editable-tile" data-detail-tile="weight" data-inline-field="weight">
+                    <span>Peso</span>
+                    <button type="button" class="beneficiamento-editable-value" data-inline-trigger aria-label="Editar peso" title="Clique para editar">
+                        <strong data-detail="weight">-</strong>
+                        <svg class="ui-icon beneficiamento-editable-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
+                    </button>
+                    <form class="beneficiamento-inline-form hidden" data-inline-form novalidate>
+                        <input type="number" inputmode="decimal" min="0" step="0.001" aria-label="Peso" data-inline-input>
+                        <small class="beneficiamento-inline-unit" data-inline-unit>-</small>
+                        <button type="submit" class="beneficiamento-inline-button beneficiamento-inline-save" aria-label="Salvar" title="Salvar (Enter)">
+                            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 7"/></svg>
+                        </button>
+                        <button type="button" class="beneficiamento-inline-button beneficiamento-inline-cancel" aria-label="Cancelar edição" title="Cancelar (Esc)" data-inline-cancel>
+                            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                        </button>
+                    </form>
+                </div>
+                <div class="beneficiamento-detail-tile beneficiamento-editable-tile" data-detail-tile="volumes" data-inline-field="volumes">
+                    <span>Volumes</span>
+                    <button type="button" class="beneficiamento-editable-value" data-inline-trigger aria-label="Editar volumes" title="Clique para editar">
+                        <strong data-detail="volumes">-</strong>
+                        <svg class="ui-icon beneficiamento-editable-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
+                    </button>
+                    <form class="beneficiamento-inline-form hidden" data-inline-form novalidate>
+                        <input type="number" inputmode="numeric" min="1" step="1" aria-label="Volumes" data-inline-input>
+                        <small class="beneficiamento-inline-unit" data-inline-unit>-</small>
+                        <button type="submit" class="beneficiamento-inline-button beneficiamento-inline-save" aria-label="Salvar" title="Salvar (Enter)">
+                            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 7"/></svg>
+                        </button>
+                        <button type="button" class="beneficiamento-inline-button beneficiamento-inline-cancel" aria-label="Cancelar edição" title="Cancelar (Esc)" data-inline-cancel>
+                            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                        </button>
+                    </form>
+                </div>
+                <div class="beneficiamento-detail-tile">
+                    <span>Lote</span>
+                    <strong data-detail="lot">-</strong>
+                </div>
+                <div class="beneficiamento-detail-tile" data-detail-tile="batch">
+                    <span>Batch</span>
+                    <strong data-detail="batch">-</strong>
+                </div>
+            </section>
+
+            <section class="beneficiamento-detail-actions" data-detail="actions" aria-label="Ações do picking"></section>
+        </article>
+    </main>
+{% endblock %}
+
+{% block inventory_modals %}
+    <!-- CONSULTAR BENEFICIAMENTO (ação 1891 no picking de origem; mesmo modal do recebimento qualidade) -->
+    <div id="beneficiamentoModal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+        <div class="modal beneficiamento-modal">
+            <div class="modal-header">
+                <div>
+                    <span class="modal-kicker">BENEFICIAMENTO</span>
+                    <h2 id="beneficiamentoTitle">CONSULTE BENEFICIAMENTO</h2>
+                    <p id="beneficiamentoInfo">-</p>
+                </div>
+                <button class="close-modal" type="button" data-close="beneficiamentoModal">×</button>
+            </div>
+            <div id="beneficiamentoBody" class="beneficiamento-body"></div>
+            <div class="modal-footer">
+                <button class="secondary-button" type="button" data-close="beneficiamentoModal">FECHAR</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- RASCUNHO DA FATURA CRIADO: o processo continua no Odoo -->
+    <div id="invoiceDraftModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="invoiceDraftTitle">
+        <div class="modal action-modal">
+            <div class="action-icon validation-icon">
+                <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16 9.5"/></svg>
+            </div>
+            <span class="modal-kicker">FATURAMENTO</span>
+            <h2 id="invoiceDraftTitle">RASCUNHO DA FATURA CRIADO</h2>
+            <p id="invoiceDraftText">O rascunho da fatura foi criado. Agora você pode continuar o processo no Odoo pelo link abaixo.</p>
+            <a id="invoiceDraftLink" class="beneficiamento-odoo-link" href="#" target="_blank" rel="noopener noreferrer">-</a>
+            <div class="modal-footer">
+                <button type="button" class="secondary-button" data-close="invoiceDraftModal">FECHAR</button>
+                <a id="invoiceDraftOpen" class="primary-button beneficiamento-odoo-button" href="#" target="_blank" rel="noopener noreferrer">ABRIR NO ODOO</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- IMPRESSÃO: etiqueta do pacote (IoT) e/ou PDF do relatório -->
+    <div id="printOptionsModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="printOptionsTitle">
+        <div class="modal beneficiamento-form-modal">
+            <div class="modal-header">
+                <div>
+                    <span class="modal-kicker">IMPRESSÃO</span>
+                    <h2 id="printOptionsTitle">IMPRIMIR ETIQUETA</h2>
+                    <p id="printOptionsInfo">-</p>
+                </div>
+                <button class="close-modal" type="button" data-close="printOptionsModal" aria-label="Fechar">×</button>
+            </div>
+
+            <form id="printOptionsForm" class="beneficiamento-modal-form" novalidate>
+                <div class="form-group">
+                    <label>Selecione o que deseja fazer</label>
+                    <div class="mix-option-list">
+                        <label class="radio-option mix-option">
+                            <input id="printOptionReport" type="checkbox" name="printOption" value="relatorio">
+                            <span class="mix-option-text">
+                                <strong>BAIXAR PDF DO RELATÓRIO</strong>
+                                <small id="printOptionReportHint">Download do relatório de subcontratação</small>
+                            </span>
+                        </label>
+                        <label class="radio-option mix-option">
+                            <input id="printOptionLabel" type="checkbox" name="printOption" value="etiqueta">
+                            <span class="mix-option-text">
+                                <strong>IMPRIMIR ETIQUETA</strong>
+                                <small>Etiqueta do pacote, enviada para a impressora</small>
+                            </span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="secondary-button" data-close="printOptionsModal">CANCELAR</button>
+                    <button id="printOptionsSubmit" type="submit" class="primary-button">CONFIRMAR</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- FORNECEDOR + ITENS: Misturar Material (batch.wizard) e Gerar Relatório (beneficiamento.wizard).
+         Os textos de cada modo são definidos no beneficiamento.js. -->
+    <div id="supplierItemsModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="supplierItemsTitle">
+        <div class="modal mix-material-modal">
+            <div class="modal-header">
+                <div>
+                    <span id="supplierItemsKicker" class="modal-kicker">-</span>
+                    <h2 id="supplierItemsTitle">-</h2>
+                    <p id="supplierItemsInfo">-</p>
+                </div>
+                <button class="close-modal" type="button" data-close="supplierItemsModal" aria-label="Fechar">×</button>
+            </div>
+
+            <form id="supplierItemsForm" class="mix-material-form">
+                <!-- Misturar Material: pickings do mesmo fornecedor e tratamento ainda sem peso -->
+                <div id="supplierItemsWeightWarning" class="quantity-warning beneficiamento-weight-warning hidden" role="alert">
+                    <svg class="ui-icon quantity-warning-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 2.8 19.5h18.4L12 4z"/><path d="M12 10v4.5M12 17.2v.1"/></svg>
+                    Para misturar material é necessário preencher o peso de todos os pickings antes de misturar o material.
+                    <strong>Pickings do mesmo fornecedor e tratamento sem peso:</strong>
+                    <span id="supplierItemsWeightWarningList"></span>
+                </div>
+
+                <div class="form-group">
+                    <label>Fornecedor</label>
+                    <div id="supplierItemsSupplierList" class="mix-option-list" role="radiogroup" aria-label="Fornecedor"></div>
+                    <p id="supplierItemsSupplierEmpty" class="mix-empty hidden">-</p>
+                </div>
+
+                <div class="form-group">
+                    <label><span id="supplierItemsItemsLabel">Itens</span> <span id="supplierItemsCounter" class="mix-counter">(0 selecionados)</span></label>
+                    <div id="supplierItemsItemList" class="mix-option-list" aria-label="Itens"></div>
+                    <p id="supplierItemsItemsEmpty" class="mix-empty">Selecione um fornecedor para ver os itens.</p>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="secondary-button" data-close="supplierItemsModal">CANCELAR</button>
+                    <button id="supplierItemsSubmit" type="submit" class="primary-button" disabled>-</button>
+                </div>
+            </form>
+        </div>
+    </div>
+{% endblock %}
+
+{% block inventory_scripts %}
+    <script src="{{ url_for('static', path='js/stock_picking/beneficiamento.js') }}?v={{ static_asset_version('js/stock_picking/beneficiamento.js') }}"></script>
+{% endblock %}
+
+{% block inventory_base_script %}
+    {{ super() }}
+{% endblock %}
