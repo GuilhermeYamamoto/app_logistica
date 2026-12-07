@@ -1,0 +1,411 @@
+/* =========================================================
+   LOADING — RECEBIMENTO QUALIDADE
+   Marcação em templates/loading/recebimento_qualidade.html.
+
+   Ciclo (--rq-cycle):
+     0–38%   lupa passa pelo material na bancada (inspeção)
+     38–68%  visor da câmera: 3 fotos com flash
+             (embalagem, produto e amostragem)
+     70–77%  etiqueta impressa é colada na caixa
+     77–84%  selo de qualidade aprovada
+     92–100% cena some para recomeçar
+
+   Os estilos-base mostram o estado final (material aprovado),
+   que é o que aparece quando o usuário prefere menos movimento.
+========================================================= */
+
+.loading-rq {
+    --rq-cycle: 4.2s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+}
+
+.rq-scene {
+    display: block;
+    width: 240px;
+    height: 110px;
+    overflow: visible;
+}
+
+.rq-scene * {
+    transform-box: fill-box;
+}
+
+/* ---------- Bancada ---------- */
+
+.rq-ground {
+    stroke: rgba(255, 255, 255, 0.28);
+    stroke-width: 1;
+}
+
+.rq-bench-top {
+    fill: #7a7199;
+}
+
+.rq-bench-legs {
+    fill: none;
+    stroke: #4b4466;
+    stroke-width: 4;
+    stroke-linecap: round;
+}
+
+/* ---------- Caixa com fixadores ---------- */
+
+.rq-bolt {
+    fill: #cbd5e1;
+    stroke: #64748b;
+    stroke-width: 0.8;
+}
+
+.rq-box-flap {
+    fill: none;
+    stroke: #c4854a;
+    stroke-width: 3;
+    stroke-linecap: round;
+}
+
+.rq-box-body {
+    fill: #e2ad72;
+    stroke: #9a6432;
+    stroke-width: 1.5;
+}
+
+.rq-box-rim {
+    fill: none;
+    stroke: #9a6432;
+    stroke-width: 1;
+    opacity: 0.6;
+}
+
+.rq-label {
+    transform-origin: 50% 50%;
+    animation: rq-label-stick var(--rq-cycle) infinite;
+}
+
+.rq-label-paper {
+    fill: #ffffff;
+}
+
+.rq-label-barcode {
+    fill: none;
+    stroke: #1e1b2e;
+    stroke-width: 1.1;
+}
+
+.rq-label-text {
+    fill: none;
+    stroke: #a78bfa;
+    stroke-width: 1.2;
+    stroke-linecap: round;
+}
+
+/* ---------- Lupa ---------- */
+
+.rq-lens {
+    opacity: 0;
+    animation: rq-lens-sweep var(--rq-cycle) ease-in-out infinite;
+}
+
+.rq-lens-handle {
+    fill: none;
+    stroke: #7c3aed;
+    stroke-width: 5;
+    stroke-linecap: round;
+}
+
+.rq-lens-glass {
+    fill: rgba(237, 233, 254, 0.28);
+    stroke: #ede9fe;
+    stroke-width: 3;
+}
+
+.rq-lens-shine {
+    fill: none;
+    stroke: rgba(255, 255, 255, 0.85);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+}
+
+/* ---------- Visor da câmera ---------- */
+
+.rq-viewfinder {
+    opacity: 0;
+    transform-origin: 50% 50%;
+    animation: rq-viewfinder var(--rq-cycle) ease-out infinite;
+}
+
+.rq-viewfinder-corners {
+    fill: none;
+    stroke: #ffffff;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.rq-flash {
+    fill: #ffffff;
+    opacity: 0;
+    animation: rq-flash var(--rq-cycle) linear infinite;
+}
+
+/* ---------- Fotos registradas ---------- */
+
+.rq-photo-frame {
+    fill: rgba(255, 255, 255, 0.12);
+    stroke: rgba(255, 255, 255, 0.85);
+    stroke-width: 1.4;
+}
+
+.rq-photo-image {
+    fill: #7c3aed;
+}
+
+.rq-photo-thing {
+    fill: #e2ad72;
+}
+
+.rq-photo-thing-line {
+    fill: none;
+    stroke: #cbd5e1;
+    stroke-width: 2;
+    stroke-linecap: round;
+}
+
+.rq-photo-dot {
+    fill: #cbd5e1;
+}
+
+.rq-photo > :not(.rq-photo-frame) {
+    transform-origin: 50% 50%;
+}
+
+.rq-photo-1 > :not(.rq-photo-frame) {
+    animation: rq-photo-1 var(--rq-cycle) infinite;
+}
+
+.rq-photo-2 > :not(.rq-photo-frame) {
+    animation: rq-photo-2 var(--rq-cycle) infinite;
+}
+
+.rq-photo-3 > :not(.rq-photo-frame) {
+    animation: rq-photo-3 var(--rq-cycle) infinite;
+}
+
+/* ---------- Selo ---------- */
+
+.rq-seal {
+    transform-origin: 50% 50%;
+    animation: rq-seal var(--rq-cycle) infinite;
+}
+
+.rq-seal-circle {
+    fill: #10b981;
+    stroke: #ffffff;
+    stroke-width: 2;
+}
+
+.rq-seal-check {
+    fill: none;
+    stroke: #ffffff;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* ---------- Cena inteira (aparece e some a cada ciclo) ---------- */
+
+.rq-actors {
+    animation: rq-scene-fade var(--rq-cycle) linear infinite;
+}
+
+/* ---------- Legenda ---------- */
+
+.rq-caption {
+    position: relative;
+    width: 240px;
+    height: 16px;
+}
+
+.rq-caption-step {
+    position: absolute;
+    inset: 0;
+    color: rgba(255, 255, 255, 0.92);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    line-height: 16px;
+    text-align: center;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+.rq-caption-inspect {
+    opacity: 0;
+    animation: rq-caption-inspect var(--rq-cycle) linear infinite;
+}
+
+.rq-caption-photos {
+    opacity: 0;
+    animation: rq-caption-photos var(--rq-cycle) linear infinite;
+}
+
+.rq-caption-approved {
+    opacity: 1;
+    animation: rq-caption-approved var(--rq-cycle) linear infinite;
+}
+
+/* ---------- Keyframes ---------- */
+
+@keyframes rq-scene-fade {
+    0% { opacity: 0; }
+    5%, 92% { opacity: 1; }
+    100% { opacity: 0; }
+}
+
+/* A lupa entra pela esquerda, varre a caixa e volta conferindo */
+@keyframes rq-lens-sweep {
+    0% {
+        opacity: 0;
+        transform: translate(-14px, 4px);
+    }
+    6% {
+        opacity: 1;
+        transform: translate(0, 0);
+    }
+    18% { transform: translate(34px, -2px); }
+    27% { transform: translate(12px, 2px); }
+    34% {
+        opacity: 1;
+        transform: translate(26px, 0);
+    }
+    38%, 100% {
+        opacity: 0;
+        transform: translate(26px, 0);
+    }
+}
+
+@keyframes rq-viewfinder {
+    0%, 37% {
+        opacity: 0;
+        transform: scale(1.12);
+    }
+    41%, 64% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    68%, 100% {
+        opacity: 0;
+        transform: scale(1);
+    }
+}
+
+@keyframes rq-flash {
+    0%, 44% { opacity: 0; }
+    44.6% { opacity: 0.85; }
+    47.5%, 52% { opacity: 0; }
+    52.6% { opacity: 0.85; }
+    55.5%, 60% { opacity: 0; }
+    60.6% { opacity: 0.85; }
+    63.5%, 100% { opacity: 0; }
+}
+
+@keyframes rq-photo-1 {
+    0%, 45% {
+        opacity: 0;
+        transform: scale(0.6);
+    }
+    48% {
+        opacity: 1;
+        transform: scale(1.08);
+    }
+    50%, 100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@keyframes rq-photo-2 {
+    0%, 53% {
+        opacity: 0;
+        transform: scale(0.6);
+    }
+    56% {
+        opacity: 1;
+        transform: scale(1.08);
+    }
+    58%, 100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@keyframes rq-photo-3 {
+    0%, 61% {
+        opacity: 0;
+        transform: scale(0.6);
+    }
+    64% {
+        opacity: 1;
+        transform: scale(1.08);
+    }
+    66%, 100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@keyframes rq-label-stick {
+    0%, 70% {
+        opacity: 0;
+        transform: scale(0) rotate(-8deg);
+    }
+    74% {
+        opacity: 1;
+        transform: scale(1.15) rotate(2deg);
+    }
+    77%, 100% {
+        opacity: 1;
+        transform: scale(1) rotate(0deg);
+    }
+}
+
+@keyframes rq-seal {
+    0%, 77% {
+        opacity: 0;
+        transform: rotate(-12deg) scale(0);
+    }
+    81% {
+        opacity: 1;
+        transform: rotate(-12deg) scale(1.25);
+    }
+    84%, 100% {
+        opacity: 1;
+        transform: rotate(-12deg) scale(1);
+    }
+}
+
+@keyframes rq-caption-inspect {
+    0% { opacity: 0; }
+    5%, 35% { opacity: 1; }
+    38%, 100% { opacity: 0; }
+}
+
+@keyframes rq-caption-photos {
+    0%, 37% { opacity: 0; }
+    40%, 65% { opacity: 1; }
+    68%, 100% { opacity: 0; }
+}
+
+@keyframes rq-caption-approved {
+    0%, 67% { opacity: 0; }
+    70%, 92% { opacity: 1; }
+    100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .loading-rq * {
+        animation: none !important;
+    }
+}
