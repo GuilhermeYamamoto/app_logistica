@@ -1,9 +1,10 @@
-{# Loading do Recebimento Qualidade (CSS em css/loading/recebimento_qualidade.css).
+{# Loading do Recebimento Qualidade (CSS em css/loading/recebimento_qualidade.css,
+   base comum em css/loading/stage.css).
    Conta o processo da etapa: o material recebido vai para a bancada,
    é inspecionado com a lupa, recebe as fotos obrigatórias (embalagem,
    produto e amostragem) e, aprovado, ganha a etiqueta e o selo. #}
-<div class="loading-rq" role="status" aria-label="Carregando recebimento qualidade">
-    <svg class="rq-scene" viewBox="0 0 240 110" aria-hidden="true" focusable="false">
+<div class="loading-stage loading-rq" role="status" aria-label="Carregando recebimento qualidade">
+    <svg class="loading-stage-scene rq-scene" viewBox="0 0 240 110" aria-hidden="true" focusable="false">
         <!-- Bancada de inspeção (fixa) -->
         <rect class="rq-bench-top" x="22" y="84" width="150" height="5" rx="1.5"/>
         <path class="rq-bench-legs" d="M32 89v12M162 89v12"/>
@@ -69,9 +70,5 @@
         </g>
     </svg>
 
-    <div class="rq-caption" aria-hidden="true">
-        <span class="rq-caption-step rq-caption-inspect">INSPECIONANDO MATERIAL</span>
-        <span class="rq-caption-step rq-caption-photos">REGISTRANDO FOTOS</span>
-        <span class="rq-caption-step rq-caption-approved">QUALIDADE APROVADA</span>
-    </div>
+    <div class="loading-stage-caption" aria-hidden="true">INSPECIONANDO QUALIDADE</div>
 </div>

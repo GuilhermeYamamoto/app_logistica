@@ -1,10 +1,11 @@
-{# Loading do Empacotamento (CSS em css/loading/empacotamento.css).
+{# Loading do Empacotamento (CSS em css/loading/empacotamento.css,
+   base comum em css/loading/stage.css).
    Releitura das caixas em carrossel (loading/caixas.html) para a etapa:
    numa esteira, três caixas andam juntas — a da esquerda chega aberta,
    a do centro recebe os itens, tem as abas fechadas, é lacrada com fita
    e ganha a etiqueta, e a da direita segue adiante pronta. #}
-<div class="loading-em" role="status" aria-label="Carregando empacotamento">
-    <svg class="em-scene" viewBox="0 0 240 110" aria-hidden="true" focusable="false">
+<div class="loading-stage loading-em" role="status" aria-label="Carregando empacotamento">
+    <svg class="loading-stage-scene em-scene" viewBox="0 0 240 110" aria-hidden="true" focusable="false">
         <!-- Itens caindo na caixa (ficam atrás da frente da caixa) -->
         <g class="em-item em-item-1">
             <rect class="em-item-pack" x="106" y="40" width="11" height="11" rx="1.5"/>
@@ -112,9 +113,5 @@
         <line class="em-ground" x1="0" y1="104.5" x2="240" y2="104.5"/>
     </svg>
 
-    <div class="em-caption" aria-hidden="true">
-        <span class="em-caption-step em-caption-fill">EMBALANDO ITENS</span>
-        <span class="em-caption-step em-caption-seal">FECHANDO PACOTE</span>
-        <span class="em-caption-step em-caption-label">ETIQUETANDO PACOTE</span>
-    </div>
+    <div class="loading-stage-caption" aria-hidden="true">EMBALANDO PACOTES</div>
 </div>

@@ -1,17 +1,18 @@
 /* =========================================================
    LOADING — EMPACOTAMENTO
    Marcação em templates/loading/empacotamento.html.
+   Base comum (legenda, cena, movimento reduzido) em stage.css.
    Releitura das caixas em carrossel (css/base/base.css) numa esteira.
 
-   Carrossel em loop contínuo (sem sumir a cena). A cada ciclo
-   (--em-cycle) a esteira anda uma posição (80px) e a caixa do centro
-   é embalada:
-     0–14%   esteira anda: caixas trocam de posição
-     16–34%  itens caem na caixa do centro
-     34–42%  abas fecham
-     46–58%  aplicador passa e lacra a caixa com fita
-     62–69%  etiqueta é colada
-     72–79%  pacote pronto (✓)
+   Carrossel em loop contínuo: o primeiro quadro já tem uma caixa em
+   cada posição. A cada ciclo (--em-cycle) a esteira anda uma posição
+   (80px) e a caixa do centro é embalada:
+     0–16%   esteira anda: caixas trocam de posição
+     16–31%  itens caem na caixa do centro
+     30–36%  abas fecham
+     40–54%  aplicador passa e lacra a caixa com fita
+     58–62%  etiqueta é colada
+     66–70%  pacote pronto (✓)
 
    Cada caixa vive 4 ciclos (--em-life): entra à esquerda e aguarda
    aberta, vai ao centro e é embalada, vai à direita pronta, e sai.
@@ -28,24 +29,13 @@
 ========================================================= */
 
 .loading-em {
-    --em-cycle: 4.2s;
+    --em-cycle: 2.2s;
     --em-life: calc(var(--em-cycle) * 4);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
 }
 
+/* a caixa entra e sai pelas bordas da cena */
 .em-scene {
-    display: block;
-    width: 240px;
-    height: 110px;
-    /* a caixa entra e sai pelas bordas da cena */
     overflow: hidden;
-}
-
-.em-scene * {
-    transform-box: fill-box;
 }
 
 /* ---------- Esteira ---------- */
@@ -222,65 +212,30 @@
     fill: #4c1d95;
 }
 
-/* ---------- Legenda ---------- */
-
-.em-caption {
-    position: relative;
-    width: 240px;
-    height: 16px;
-}
-
-.em-caption-step {
-    position: absolute;
-    inset: 0;
-    color: rgba(255, 255, 255, 0.92);
-    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    line-height: 16px;
-    text-align: center;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
-}
-
-.em-caption-fill {
-    opacity: 0;
-    animation: em-caption-fill var(--em-cycle) linear infinite;
-}
-
-.em-caption-seal {
-    opacity: 0;
-    animation: em-caption-seal var(--em-cycle) linear infinite;
-}
-
-.em-caption-label {
-    opacity: 1;
-    animation: em-caption-label var(--em-cycle) linear infinite;
-}
-
 /* ---------- Keyframes ---------- */
 
 /* Posições: fora à esquerda (-160) → esquerda (-80) → centro (0)
-   → direita (80) → fora à direita (160); volta escondida para o início */
+   → direita (80) → fora à direita (160); volta escondida para o início.
+   A esteira anda nos primeiros 16% de cada ciclo = 4% da vida. */
 @keyframes em-box-travel {
     0% { transform: translateX(-160px); }
-    3.5%, 25% { transform: translateX(-80px); }
-    28.5%, 50% { transform: translateX(0); }
-    53.5%, 75% { transform: translateX(80px); }
-    78.5%, 100% { transform: translateX(160px); }
+    4%, 25% { transform: translateX(-80px); }
+    29%, 50% { transform: translateX(0); }
+    54%, 75% { transform: translateX(80px); }
+    79%, 100% { transform: translateX(160px); }
 }
 
 /* Marcas da esteira: período de 10px, 80px por ciclo (volta sem salto) */
 @keyframes em-belt-run {
     0% { stroke-dashoffset: 0; }
-    14%, 100% { stroke-dashoffset: -80; }
+    16%, 100% { stroke-dashoffset: -80; }
 }
 
 /* 80px ÷ circunferência do rolete (≈ 24px) ≈ 3,4 voltas; usa 3,5 voltas
    para o raio (simétrico a cada meia volta) voltar à mesma posição */
 @keyframes em-roller-spin {
     0% { transform: rotate(0deg); }
-    14%, 100% { transform: rotate(1260deg); }
+    16%, 100% { transform: rotate(1260deg); }
 }
 
 @keyframes em-item-1 {
@@ -294,141 +249,117 @@
         transform: translateY(-36px);
         animation-timing-function: ease-in;
     }
-    24% {
+    23% {
         opacity: 1;
         transform: translateY(26px);
     }
-    25.5% {
+    24.5% {
         opacity: 1;
         transform: translateY(23px);
     }
-    27%, 34% {
+    26%, 31% {
         opacity: 1;
         transform: translateY(26px);
     }
-    36%, 100% {
+    33%, 100% {
         opacity: 0;
         transform: translateY(26px);
     }
 }
 
 @keyframes em-item-2 {
-    0%, 22% {
+    0%, 20% {
         opacity: 0;
         transform: translateY(-40px) rotate(-30deg);
         animation-timing-function: ease-in;
     }
-    23% {
+    21% {
         opacity: 1;
         transform: translateY(-36px) rotate(-25deg);
         animation-timing-function: ease-in;
     }
-    30% {
+    27% {
         opacity: 1;
         transform: translateY(24px) rotate(15deg);
     }
-    31.5% {
+    28.5% {
         opacity: 1;
         transform: translateY(21px) rotate(10deg);
     }
-    33%, 34% {
+    30%, 31% {
         opacity: 1;
         transform: translateY(24px) rotate(15deg);
     }
-    36%, 100% {
+    33%, 100% {
         opacity: 0;
         transform: translateY(24px) rotate(15deg);
     }
 }
 
-/* Abas abertas até o centro (ciclo 34–42%) e fechadas daí em diante */
+/* Abas abertas até o centro (ciclo 30–36%) e fechadas daí em diante */
 @keyframes em-flap-left {
-    0%, 33.5% { transform: rotate(-135deg); }
-    34.75%, 100% { transform: rotate(0deg); }
+    0%, 32.5% { transform: rotate(-135deg); }
+    33.75%, 100% { transform: rotate(0deg); }
 }
 
 @keyframes em-flap-right {
-    0%, 34.25% { transform: rotate(135deg); }
-    35.5%, 100% { transform: rotate(0deg); }
+    0%, 32.75% { transform: rotate(135deg); }
+    34%, 100% { transform: rotate(0deg); }
 }
 
 @keyframes em-tape-gun {
-    0%, 44% {
+    0%, 38% {
         opacity: 0;
         transform: translateX(0);
     }
-    46% {
+    40% {
         opacity: 1;
         transform: translateX(0);
     }
-    58% {
+    54% {
         opacity: 1;
         transform: translateX(44px);
     }
-    61%, 100% {
+    57%, 100% {
         opacity: 0;
         transform: translateX(44px) translateY(-6px);
     }
 }
 
-/* Fita (ciclo 46–58%) */
+/* Fita (ciclo 40–54%) */
 @keyframes em-tape {
-    0%, 36.5% { transform: scaleX(0); }
-    39.5%, 100% { transform: scaleX(1); }
+    0%, 35% { transform: scaleX(0); }
+    38.5%, 100% { transform: scaleX(1); }
 }
 
-/* Etiqueta (ciclo 62–69%) */
+/* Etiqueta (ciclo 58–62%) */
 @keyframes em-label {
-    0%, 40.5% {
+    0%, 39.5% {
         opacity: 0;
         transform: scale(0) rotate(-10deg);
     }
-    41.5% {
+    40.25% {
         opacity: 1;
         transform: scale(1.2) rotate(3deg);
     }
-    42.25%, 100% {
+    41%, 100% {
         opacity: 1;
         transform: scale(1) rotate(0deg);
     }
 }
 
-/* Pacote pronto (ciclo 72–79%) */
+/* Pacote pronto (ciclo 66–70%) */
 @keyframes em-done {
-    0%, 43% {
+    0%, 41.5% {
         opacity: 0;
         transform: scale(0);
     }
-    44% {
+    42% {
         opacity: 1;
         transform: scale(1.25);
     }
-    44.75%, 100% {
+    42.5%, 100% {
         opacity: 1;
         transform: scale(1);
-    }
-}
-
-@keyframes em-caption-fill {
-    0%, 32% { opacity: 1; }
-    35%, 96% { opacity: 0; }
-    100% { opacity: 1; }
-}
-
-@keyframes em-caption-seal {
-    0%, 34% { opacity: 0; }
-    37%, 59% { opacity: 1; }
-    62%, 100% { opacity: 0; }
-}
-
-@keyframes em-caption-label {
-    0%, 61% { opacity: 0; }
-    64%, 95% { opacity: 1; }
-    99%, 100% { opacity: 0; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .loading-em * {
-        animation: none !important;
     }
 }

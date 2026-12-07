@@ -1,15 +1,19 @@
 /* =========================================================
    LOADING — ESTOCAGEM
    Marcação em templates/loading/estocagem.html.
+   Base comum (legenda, cena, movimento reduzido) em stage.css.
 
-   Ciclo (--st-cycle):
-     5–44%   endereço livre do porta-palete pisca (destino)
-     0–24%   empilhadeira chega com o material
-     28–42%  garfo ergue o material até o nível do endereço
-     44–54%  empilhadeira avança e coloca o material na posição
-     54–60%  garfo desce e o material fica apoiado na longarina
-     60–82%  empilhadeira recua e baixa o garfo; endereço fica verde (✓)
-     92–100% cena some para recomeçar
+   A empilhadeira já está diante do porta-palete com o material no
+   garfo no primeiro quadro, e o endereço livre já está piscando.
+
+   Ciclo (--st-cycle), emendado sem piscar:
+     0–14%   garfo ergue o material até o nível do endereço
+     14–26%  empilhadeira avança e coloca o material na posição
+     26–31%  garfo desce e o material fica apoiado na longarina
+     31–38%  endereço fica verde (✓)
+     31–56%  empilhadeira recua, baixa o garfo e sai pela esquerda
+     46–56%  endereço é liberado para o próximo material
+     60–80%  empilhadeira volta com o próximo material
 
    Empilhadeira, garfo e caixa usam os mesmos pontos de tempo e a mesma
    curva, por isso a caixa acompanha o garfo sem fazer parte dele.
@@ -19,23 +23,12 @@
 ========================================================= */
 
 .loading-st {
-    --st-cycle: 4.8s;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
+    --st-cycle: 2.8s;
 }
 
+/* a empilhadeira sai e volta pela borda esquerda da cena */
 .st-scene {
-    display: block;
-    width: 240px;
-    height: 110px;
-    /* a empilhadeira entra pela borda esquerda da cena */
     overflow: hidden;
-}
-
-.st-scene * {
-    transform-box: fill-box;
 }
 
 /* ---------- Chão e porta-palete ---------- */
@@ -183,130 +176,97 @@
     stroke-linejoin: round;
 }
 
-/* ---------- Cena inteira (aparece e some a cada ciclo) ---------- */
-
-.st-actors {
-    animation: st-scene-fade var(--st-cycle) linear infinite;
-}
-
-/* ---------- Legenda ---------- */
-
-.st-caption {
-    position: relative;
-    width: 240px;
-    height: 16px;
-}
-
-.st-caption-step {
-    position: absolute;
-    inset: 0;
-    color: rgba(255, 255, 255, 0.92);
-    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    line-height: 16px;
-    text-align: center;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
-}
-
-.st-caption-find {
-    opacity: 0;
-    animation: st-caption-find var(--st-cycle) linear infinite;
-}
-
-.st-caption-store {
-    opacity: 0;
-    animation: st-caption-store var(--st-cycle) linear infinite;
-}
-
-.st-caption-done {
-    opacity: 1;
-    animation: st-caption-done var(--st-cycle) linear infinite;
-}
-
 /* ---------- Keyframes ---------- */
 
-@keyframes st-scene-fade {
-    0% { opacity: 0; }
-    5%, 92% { opacity: 1; }
-    100% { opacity: 0; }
-}
-
 @keyframes st-target-blink {
-    0%, 4% { opacity: 0; }
-    8% { opacity: 1; }
-    14% { opacity: 0.35; }
-    20% { opacity: 1; }
-    26% { opacity: 0.35; }
-    32% { opacity: 1; }
-    38% { opacity: 0.35; }
-    44% { opacity: 1; }
-    50%, 100% { opacity: 0; }
+    0% { opacity: 1; }
+    7% { opacity: 0.35; }
+    14% { opacity: 1; }
+    20% { opacity: 0.35; }
+    26% { opacity: 1; }
+    30%, 56% { opacity: 0; }
+    60% { opacity: 1; }
+    68% { opacity: 0.35; }
+    76% { opacity: 1; }
+    84% { opacity: 0.35; }
+    92%, 100% { opacity: 1; }
 }
 
 @keyframes st-tag-stored {
-    0%, 60% { fill: #fdba74; }
-    63%, 100% { fill: #10b981; }
+    0%, 30% { fill: #fdba74; }
+    32%, 54% { fill: #10b981; }
+    58%, 100% { fill: #fdba74; }
 }
 
 @keyframes st-forklift-move {
-    0% { transform: translateX(-130px); }
-    24%, 44% { transform: translateX(-30px); }
-    54%, 60% { transform: translateX(8px); }
-    72%, 100% { transform: translateX(-40px); }
+    0%, 14% { transform: translateX(-30px); }
+    26%, 31% { transform: translateX(8px); }
+    44% {
+        transform: translateX(-40px);
+        animation-timing-function: ease-in;
+    }
+    56%, 60% {
+        transform: translateX(-170px);
+        animation-timing-function: ease-out;
+    }
+    80%, 100% { transform: translateX(-30px); }
 }
 
 @keyframes st-carriage-lift {
-    0%, 28% { transform: translateY(0); }
-    42%, 54% { transform: translateY(-26px); }
-    60%, 72% { transform: translateY(-21px); }
-    82%, 100% { transform: translateY(0); }
+    0% { transform: translateY(0); }
+    14%, 26% { transform: translateY(-26px); }
+    31%, 38% { transform: translateY(-21px); }
+    46%, 100% { transform: translateY(0); }
 }
 
 @keyframes st-box-move {
-    0% { transform: translate(-130px, 0); }
-    24%, 28% { transform: translate(-30px, 0); }
-    42%, 44% { transform: translate(-30px, -26px); }
-    54% { transform: translate(8px, -26px); }
-    58%, 100% { transform: translate(8px, -24px); }
+    0% {
+        opacity: 1;
+        transform: translate(-30px, 0);
+    }
+    14% { transform: translate(-30px, -26px); }
+    26% { transform: translate(8px, -26px); }
+    31%, 46% {
+        opacity: 1;
+        transform: translate(8px, -24px);
+    }
+    56% {
+        opacity: 0;
+        transform: translate(8px, -24px);
+    }
+    57% {
+        opacity: 0;
+        transform: translate(-170px, 0);
+    }
+    58% {
+        opacity: 1;
+        transform: translate(-170px, 0);
+    }
+    60% {
+        transform: translate(-170px, 0);
+        animation-timing-function: ease-out;
+    }
+    80%, 100% {
+        opacity: 1;
+        transform: translate(-30px, 0);
+    }
 }
 
 @keyframes st-done {
-    0%, 60% {
+    0%, 31% {
         opacity: 0;
         transform: scale(0);
     }
-    64% {
+    35% {
         opacity: 1;
         transform: scale(1.25);
     }
-    67%, 100% {
+    38%, 50% {
         opacity: 1;
         transform: scale(1);
     }
-}
-
-@keyframes st-caption-find {
-    0% { opacity: 0; }
-    5%, 25% { opacity: 1; }
-    28%, 100% { opacity: 0; }
-}
-
-@keyframes st-caption-store {
-    0%, 26% { opacity: 0; }
-    29%, 58% { opacity: 1; }
-    61%, 100% { opacity: 0; }
-}
-
-@keyframes st-caption-done {
-    0%, 60% { opacity: 0; }
-    63%, 92% { opacity: 1; }
-    100% { opacity: 0; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .loading-st * {
-        animation: none !important;
+    54%, 100% {
+        opacity: 0;
+        transform: scale(0);
     }
 }

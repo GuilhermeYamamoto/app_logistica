@@ -1,9 +1,10 @@
-{# Loading da Separação (CSS em css/loading/separacao.css).
+{# Loading da Separação (CSS em css/loading/separacao.css,
+   base comum em css/loading/stage.css).
    Conta o processo da etapa: o separador tira o material da prateleira
    e coloca na embalagem que está na balança; o peso sobe a cada item,
-   é conferido e a embalagem é fechada. #}
-<div class="loading-sp" role="status" aria-label="Carregando separação">
-    <svg class="sp-scene" viewBox="0 0 240 110" aria-hidden="true" focusable="false">
+   é conferido, a embalagem é fechada e sai para a próxima. #}
+<div class="loading-stage loading-sp" role="status" aria-label="Carregando separação">
+    <svg class="loading-stage-scene sp-scene" viewBox="0 0 240 110" aria-hidden="true" focusable="false">
         <defs>
             <clipPath id="spDisplayClip">
                 <rect x="196" y="45" width="30" height="16"/>
@@ -42,11 +43,13 @@
             <!-- Prato da balança com a embalagem (afunda a cada item) -->
             <g class="sp-weigh">
                 <rect class="sp-scale-plate" x="132" y="84" width="66" height="4" rx="1"/>
-                <rect class="sp-box-body" x="143" y="62" width="44" height="22" rx="1.5"/>
-                <rect class="sp-box-label" x="149" y="70" width="12" height="8" rx="0.8"/>
-                <rect class="sp-flap sp-flap-left" x="143" y="59.5" width="22" height="3" rx="0.8"/>
-                <rect class="sp-flap sp-flap-right" x="165" y="59.5" width="22" height="3" rx="0.8"/>
-                <rect class="sp-tape" x="162" y="59.5" width="6" height="9"/>
+                <g class="sp-box">
+                    <rect class="sp-box-body" x="143" y="62" width="44" height="22" rx="1.5"/>
+                    <rect class="sp-box-label" x="149" y="70" width="12" height="8" rx="0.8"/>
+                    <rect class="sp-flap sp-flap-left" x="143" y="59.5" width="22" height="3" rx="0.8"/>
+                    <rect class="sp-flap sp-flap-right" x="165" y="59.5" width="22" height="3" rx="0.8"/>
+                    <rect class="sp-tape" x="162" y="59.5" width="6" height="9"/>
+                </g>
             </g>
 
             <!-- Visor: o peso sobe a cada item -->
@@ -67,9 +70,5 @@
         </g>
     </svg>
 
-    <div class="sp-caption" aria-hidden="true">
-        <span class="sp-caption-step sp-caption-pick">SEPARANDO MATERIAL</span>
-        <span class="sp-caption-step sp-caption-weigh">PESANDO EMBALAGEM</span>
-        <span class="sp-caption-step sp-caption-done">PESO CONFERIDO</span>
-    </div>
+    <div class="loading-stage-caption" aria-hidden="true">SEPARANDO MATERIAL</div>
 </div>

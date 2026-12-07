@@ -1,9 +1,10 @@
-{# Loading do Recebimento Fiscal (CSS em css/loading/recebimento_fiscal.css).
-   Conta o processo da etapa: o caminhão do fornecedor encosta na doca,
-   o material é descarregado e a nota fiscal é conferida item a item
-   até receber o carimbo de conferido. #}
-<div class="loading-rf" role="status" aria-label="Carregando recebimento fiscal">
-    <svg class="rf-scene" viewBox="0 0 240 110" aria-hidden="true" focusable="false">
+{# Loading do Recebimento Fiscal (CSS em css/loading/recebimento_fiscal.css,
+   base comum em css/loading/stage.css).
+   Conta o processo da etapa: com o caminhão do fornecedor encostado na
+   doca, cada volume descarregado tem os itens conferidos na nota fiscal
+   até o carimbo de conferido, e segue para dentro. #}
+<div class="loading-stage loading-rf" role="status" aria-label="Carregando recebimento fiscal">
+    <svg class="loading-stage-scene rf-scene" viewBox="0 0 240 110" aria-hidden="true" focusable="false">
         <defs>
             <linearGradient id="rfStripe" x1="0" y1="0" x2="1" y2="0">
                 <stop offset="0" stop-color="#7c3aed"/>
@@ -62,7 +63,7 @@
                 </g>
             </g>
 
-            <!-- Nota fiscal: chega com o caminhão e é conferida item a item -->
+            <!-- Nota fiscal: conferida item a item a cada volume -->
             <g class="rf-nf">
                 <path class="rf-nf-paper" d="M182 18h38l10 10v62q0 2-2 2h-44q-2 0-2-2z"/>
                 <path class="rf-nf-fold" d="M220 18v8q0 2 2 2h8z"/>
@@ -72,22 +73,23 @@
                 <rect class="rf-nf-row" x="187" y="43" width="24" height="3" rx="1.5"/>
                 <rect class="rf-nf-row" x="187" y="52" width="20" height="3" rx="1.5"/>
                 <rect class="rf-nf-row" x="187" y="61" width="24" height="3" rx="1.5"/>
-                <path class="rf-nf-check rf-nf-check-1" pathLength="1" d="M214.5 44.5l2.6 2.6l5-5.2"/>
-                <path class="rf-nf-check rf-nf-check-2" pathLength="1" d="M214.5 53.5l2.6 2.6l5-5.2"/>
-                <path class="rf-nf-check rf-nf-check-3" pathLength="1" d="M214.5 62.5l2.6 2.6l5-5.2"/>
 
                 <path class="rf-nf-barcode" d="M187.5 72v12M190 72v12M193 72v12M195 72v12M198.5 72v12M200.5 72v12M203.5 72v12M206.5 72v12M208.5 72v12"/>
 
-                <g class="rf-stamp">
-                    <circle class="rf-stamp-circle" cx="220" cy="80" r="8.5"/>
-                    <path class="rf-stamp-check" d="M216 80.2l2.8 2.8l5.2-5.5"/>
+                <!-- Marcas da conferência (somem juntas no fim do ciclo) -->
+                <g class="rf-nf-marks">
+                    <path class="rf-nf-check rf-nf-check-1" pathLength="1" d="M214.5 44.5l2.6 2.6l5-5.2"/>
+                    <path class="rf-nf-check rf-nf-check-2" pathLength="1" d="M214.5 53.5l2.6 2.6l5-5.2"/>
+                    <path class="rf-nf-check rf-nf-check-3" pathLength="1" d="M214.5 62.5l2.6 2.6l5-5.2"/>
+
+                    <g class="rf-stamp">
+                        <circle class="rf-stamp-circle" cx="220" cy="80" r="8.5"/>
+                        <path class="rf-stamp-check" d="M216 80.2l2.8 2.8l5.2-5.5"/>
+                    </g>
                 </g>
             </g>
         </g>
     </svg>
 
-    <div class="rf-caption" aria-hidden="true">
-        <span class="rf-caption-step rf-caption-unload">DESCARREGANDO MATERIAL</span>
-        <span class="rf-caption-step rf-caption-check">CONFERINDO NOTA FISCAL</span>
-    </div>
+    <div class="loading-stage-caption" aria-hidden="true">RECEBENDO MATERIAL</div>
 </div>

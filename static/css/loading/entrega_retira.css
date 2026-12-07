@@ -1,72 +1,44 @@
 /* =========================================================
    LOADING — ENTREGA / RETIRA
    Marcação em templates/loading/entrega_retira.html.
+   Base comum (legenda, cena, movimento reduzido) em stage.css.
 
-   O caminhão fica parado na tela e o "mundo" (empresa, árvores, placa
-   e cliente) passa por trás dele, dando a sensação de viagem.
+   O caminhão fica parado na tela e a rota (árvores, placa e clientes)
+   passa por trás dele, dando a sensação de viagem. A rota é um trecho
+   de 210px repetido: depois de rolar 210px a cena fica igual ao começo,
+   então o caminhão sai de um cliente e chega no próximo sem corte.
+   Faixas da estrada (período de 15px) e rodas (raios a cada 90°) também
+   voltam à mesma posição depois de 210px.
 
-   Ciclo (--er-cycle):
-     6–52%   caminhão sai do centro de distribuição e segue pela estrada
+   O primeiro quadro já mostra o caminhão diante de um cliente.
+
+   Ciclo (--er-cycle), emendado sem piscar:
+     0–32%   caminhão sai do cliente e segue até o próximo
              (cenário, faixas da estrada e rodas andam juntos)
-     52%     chega em frente ao cliente
-     58–64%  canhoto aparece
-     63–72%  cliente assina o canhoto
-     74–76%  foto do canhoto (visor e flash)
-     77–82%  entrega confirmada (✓)
-     92–100% cena some para recomeçar
+     34–41%  canhoto aparece
+     41–52%  cliente assina o canhoto
+     54–63%  foto do canhoto (visor e flash)
+     61–67%  entrega confirmada (✓)
+     88–95%  canhoto volta para o caminhão; próxima entrega
 
-   Os estilos-base mostram o estado final (caminhão no cliente e
-   canhoto assinado), que é o que aparece quando o usuário prefere
+   Os estilos-base mostram o quadro parado: caminhão no cliente e
+   canhoto assinado, que é o que aparece quando o usuário prefere
    menos movimento.
 ========================================================= */
 
 .loading-er {
-    --er-cycle: 5.2s;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
+    --er-cycle: 2.8s;
 }
 
+/* o cenário entra e sai pelas bordas da cena */
 .er-scene {
-    display: block;
-    width: 240px;
-    height: 110px;
-    /* o cenário entra e sai pelas bordas da cena */
     overflow: hidden;
-}
-
-.er-scene * {
-    transform-box: fill-box;
-}
-
-.er-scene text {
-    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
 }
 
 /* ---------- Cenário ---------- */
 
 .er-world {
-    transform: translateX(-210px);
     animation: er-world var(--er-cycle) ease-in-out infinite;
-}
-
-.er-warehouse {
-    fill: #4b4466;
-}
-
-.er-warehouse-roof {
-    fill: #7a7199;
-}
-
-.er-warehouse-door {
-    fill: #2a2540;
-}
-
-.er-warehouse-door-lines {
-    fill: none;
-    stroke: #4b4466;
-    stroke-width: 1.2;
 }
 
 .er-tree rect {
@@ -123,7 +95,6 @@
     stroke: rgba(255, 255, 255, 0.6);
     stroke-width: 1.4;
     stroke-dasharray: 8 7;
-    stroke-dashoffset: 210;
     animation: er-road var(--er-cycle) ease-in-out infinite;
 }
 
@@ -277,84 +248,47 @@
     stroke-linejoin: round;
 }
 
-/* ---------- Cena inteira (aparece e some a cada ciclo) ---------- */
-
-.er-actors {
-    animation: er-scene-fade var(--er-cycle) linear infinite;
-}
-
-/* ---------- Legenda ---------- */
-
-.er-caption {
-    position: relative;
-    width: 240px;
-    height: 16px;
-}
-
-.er-caption-step {
-    position: absolute;
-    inset: 0;
-    color: rgba(255, 255, 255, 0.92);
-    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    line-height: 16px;
-    text-align: center;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
-}
-
-.er-caption-depart {
-    opacity: 0;
-    animation: er-caption-depart var(--er-cycle) linear infinite;
-}
-
-.er-caption-route {
-    opacity: 0;
-    animation: er-caption-route var(--er-cycle) linear infinite;
-}
-
-.er-caption-done {
-    opacity: 1;
-    animation: er-caption-done var(--er-cycle) linear infinite;
-}
-
 /* ---------- Keyframes ---------- */
 
-@keyframes er-scene-fade {
-    0% { opacity: 0; }
-    5%, 92% { opacity: 1; }
-    100% { opacity: 0; }
-}
-
-/* Cenário anda 210px: o cliente para logo à frente do caminhão */
+/* Um trecho da rota por ciclo (210px): 210px depois a cena é a mesma */
 @keyframes er-world {
-    0%, 6% { transform: translateX(0); }
-    52%, 100% { transform: translateX(-210px); }
+    0% {
+        transform: translateX(0);
+        animation-timing-function: ease-in-out;
+    }
+    32%, 100% { transform: translateX(-210px); }
 }
 
+/* 210px = 14 períodos de 15px das faixas */
 @keyframes er-road {
-    0%, 6% { stroke-dashoffset: 0; }
-    52%, 100% { stroke-dashoffset: 210; }
+    0% {
+        stroke-dashoffset: 0;
+        animation-timing-function: ease-in-out;
+    }
+    32%, 100% { stroke-dashoffset: 210; }
 }
 
-/* 210px ÷ circunferência da roda (≈ 44px) ≈ 4,8 voltas */
+/* 210px ÷ circunferência da roda (≈ 44px) ≈ 4,8 voltas; usa 1710°
+   (múltiplo de 90°) para os raios em cruz voltarem à mesma posição */
 @keyframes er-wheel {
-    0%, 6% { transform: rotate(0deg); }
-    52%, 100% { transform: rotate(1720deg); }
+    0% {
+        transform: rotate(0deg);
+        animation-timing-function: ease-in-out;
+    }
+    32%, 100% { transform: rotate(1710deg); }
 }
 
 @keyframes er-truck-bob {
-    0%, 8% { transform: translateY(0); }
-    11%, 17%, 23%, 29%, 35%, 41%, 47% { transform: translateY(-0.8px); }
-    14%, 20%, 26%, 32%, 38%, 44% { transform: translateY(0.2px); }
-    52%, 100% { transform: translateY(0); }
+    0%, 2% { transform: translateY(0); }
+    5%, 11%, 17%, 23% { transform: translateY(-0.8px); }
+    8%, 14%, 20%, 26% { transform: translateY(0.2px); }
+    30%, 100% { transform: translateY(0); }
 }
 
 @keyframes er-smoke-on {
-    0%, 6% { opacity: 0; }
-    9%, 48% { opacity: 1; }
-    52%, 100% { opacity: 0; }
+    0% { opacity: 0; }
+    3%, 26% { opacity: 1; }
+    32%, 100% { opacity: 0; }
 }
 
 @keyframes er-puff {
@@ -369,82 +303,67 @@
 }
 
 @keyframes er-receipt {
-    0%, 57% {
+    0%, 34% {
         opacity: 0;
         transform: translateY(8px) scale(0.6);
     }
-    61% {
+    38% {
         opacity: 1;
         transform: translateY(-2px) scale(1.04);
     }
-    64%, 100% {
+    41%, 88% {
         opacity: 1;
         transform: translateY(0) scale(1);
+    }
+    95%, 100% {
+        opacity: 0;
+        transform: translateY(8px) scale(0.6);
     }
 }
 
 @keyframes er-signature {
-    0%, 63% { stroke-dashoffset: 1; }
-    72%, 100% { stroke-dashoffset: 0; }
+    0%, 41% { stroke-dashoffset: 1; }
+    52%, 95% { stroke-dashoffset: 0; }
+    96%, 100% { stroke-dashoffset: 1; }
 }
 
 @keyframes er-camera {
-    0%, 72% {
+    0%, 54% {
         opacity: 0;
         transform: scale(1.12);
     }
-    74% {
+    56% {
         opacity: 1;
         transform: scale(1);
     }
-    79% { opacity: 1; }
-    82%, 100% {
+    60% { opacity: 1; }
+    63%, 100% {
         opacity: 0;
         transform: scale(1);
     }
 }
 
 @keyframes er-flash {
-    0%, 75% { opacity: 0; }
-    76% { opacity: 0.85; }
-    79%, 100% { opacity: 0; }
+    0%, 56.5% { opacity: 0; }
+    57.5% { opacity: 0.85; }
+    60.5%, 100% { opacity: 0; }
 }
 
 @keyframes er-done {
-    0%, 78% {
+    0%, 61% {
         opacity: 0;
         transform: scale(0);
     }
-    81% {
+    64% {
         opacity: 1;
         transform: scale(1.25);
     }
-    84%, 100% {
+    67%, 88% {
         opacity: 1;
         transform: scale(1);
     }
-}
-
-@keyframes er-caption-depart {
-    0% { opacity: 0; }
-    5%, 26% { opacity: 1; }
-    29%, 100% { opacity: 0; }
-}
-
-@keyframes er-caption-route {
-    0%, 27% { opacity: 0; }
-    30%, 55% { opacity: 1; }
-    58%, 100% { opacity: 0; }
-}
-
-@keyframes er-caption-done {
-    0%, 56% { opacity: 0; }
-    59%, 92% { opacity: 1; }
-    100% { opacity: 0; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .loading-er * {
-        animation: none !important;
+    94%, 100% {
+        opacity: 0;
+        transform: scale(0);
     }
 }

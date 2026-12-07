@@ -1,9 +1,10 @@
-{# Loading da Pré-Separação (CSS em css/loading/pre_separacao.css).
+{# Loading da Pré-Separação (CSS em css/loading/pre_separacao.css,
+   base comum em css/loading/stage.css).
    Conta o processo da etapa: o responsável analisa o pedido, percorre a
    equipe escolhendo quem vai separar e atribui a pessoa escolhida ao
    pedido (o campo "Responsável" é preenchido). #}
-<div class="loading-rp" role="status" aria-label="Carregando pré-separação">
-    <svg class="rp-scene" viewBox="0 0 240 110" aria-hidden="true" focusable="false">
+<div class="loading-stage loading-rp" role="status" aria-label="Carregando pré-separação">
+    <svg class="loading-stage-scene rp-scene" viewBox="0 0 240 110" aria-hidden="true" focusable="false">
         <defs>
             <linearGradient id="rpRing" x1="0" y1="0" x2="1" y2="1">
                 <stop offset="0" stop-color="#a78bfa"/>
@@ -76,9 +77,5 @@
         </g>
     </svg>
 
-    <div class="rp-caption" aria-hidden="true">
-        <span class="rp-caption-step rp-caption-order">ANALISANDO PEDIDO</span>
-        <span class="rp-caption-step rp-caption-select">SELECIONANDO SEPARADOR</span>
-        <span class="rp-caption-step rp-caption-done">SEPARADOR DEFINIDO</span>
-    </div>
+    <div class="loading-stage-caption" aria-hidden="true">SELECIONANDO SEPARADOR</div>
 </div>

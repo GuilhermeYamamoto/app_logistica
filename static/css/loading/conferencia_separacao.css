@@ -1,14 +1,19 @@
 /* =========================================================
    LOADING — CONFERÊNCIA SEPARAÇÃO
    Marcação em templates/loading/conferencia_separacao.html.
+   Base comum (legenda, cena, movimento reduzido) em stage.css.
 
-   Ciclo (--cs-cycle):
-     0–10%   semáforo vermelho: material parado aguardando conferência
-     10–52%  semáforo em atenção (amarelo piscando) enquanto o
+   No primeiro quadro o material já está no palete, o semáforo em
+   atenção e a faixa de conferência sobre o primeiro volume.
+
+   Ciclo (--cs-cycle), emendado sem piscar:
+     0–36%   semáforo em atenção (amarelo piscando) enquanto o
              supervisor confere volume por volume (✓ em cada caixa)
-     55–64%  aprovado: semáforo verde e cancela abre
-     66–88%  material segue adiante e sai da cena
-     92–100% cena some para recomeçar
+     38–46%  aprovado: semáforo verde e cancela abre
+     46–68%  material segue adiante e sai pela direita
+     68–74%  cancela fecha; semáforo vermelho
+     72–90%  próximo material chega pela esquerda
+     92%     semáforo volta à atenção para a próxima conferência
 
    Os estilos-base mostram o estado final (separação aprovada e
    cancela aberta), que é o que aparece quando o usuário prefere
@@ -16,23 +21,12 @@
 ========================================================= */
 
 .loading-cs {
-    --cs-cycle: 4.8s;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
+    --cs-cycle: 2.6s;
 }
 
+/* o material sai pela direita e o próximo entra pela esquerda */
 .cs-scene {
-    display: block;
-    width: 240px;
-    height: 110px;
-    /* o material sai pela borda direita da cena */
     overflow: hidden;
-}
-
-.cs-scene * {
-    transform-box: fill-box;
 }
 
 /* ---------- Chão, semáforo e cancela ---------- */
@@ -169,176 +163,134 @@
     fill: #6ee7b7;
 }
 
-/* ---------- Cena inteira (aparece e some a cada ciclo) ---------- */
-
-.cs-actors {
-    animation: cs-scene-fade var(--cs-cycle) linear infinite;
-}
-
-/* ---------- Legenda ---------- */
-
-.cs-caption {
-    position: relative;
-    width: 240px;
-    height: 16px;
-}
-
-.cs-caption-step {
-    position: absolute;
-    inset: 0;
-    color: rgba(255, 255, 255, 0.92);
-    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    line-height: 16px;
-    text-align: center;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
-}
-
-.cs-caption-check {
-    opacity: 0;
-    animation: cs-caption-check var(--cs-cycle) linear infinite;
-}
-
-.cs-caption-approved {
-    opacity: 1;
-    animation: cs-caption-approved var(--cs-cycle) linear infinite;
-}
-
-.cs-caption-go {
-    opacity: 0;
-    animation: cs-caption-go var(--cs-cycle) linear infinite;
-}
-
 /* ---------- Keyframes ---------- */
 
-@keyframes cs-scene-fade {
-    0% { opacity: 0; }
-    5%, 92% { opacity: 1; }
-    100% { opacity: 0; }
-}
-
 @keyframes cs-lamp-red {
-    0%, 10% { opacity: 1; }
-    11%, 100% { opacity: 0; }
+    0%, 70% { opacity: 0; }
+    71%, 91% { opacity: 1; }
+    92%, 100% { opacity: 0; }
 }
 
 @keyframes cs-lamp-amber {
-    0%, 10% { opacity: 0; }
-    11%, 18% { opacity: 1; }
-    20%, 24% { opacity: 0.15; }
-    26%, 33% { opacity: 1; }
-    35%, 39% { opacity: 0.15; }
-    41%, 48% { opacity: 1; }
-    50%, 52% { opacity: 0.15; }
-    53%, 54% { opacity: 1; }
-    55%, 100% { opacity: 0; }
+    0% { opacity: 1; }
+    5% { opacity: 0.15; }
+    10% { opacity: 1; }
+    15% { opacity: 0.15; }
+    20% { opacity: 1; }
+    25% { opacity: 0.15; }
+    30% { opacity: 1; }
+    35% { opacity: 0.15; }
+    37% { opacity: 1; }
+    38%, 91% { opacity: 0; }
+    92% { opacity: 1; }
+    96% { opacity: 0.15; }
+    100% { opacity: 1; }
 }
 
 @keyframes cs-lamp-green {
-    0%, 54% { opacity: 0; }
-    55%, 100% { opacity: 1; }
+    0%, 37% { opacity: 0; }
+    38%, 70% { opacity: 1; }
+    71%, 100% { opacity: 0; }
 }
 
 /* A faixa de conferência passa por cima de cada volume */
 @keyframes cs-scan {
-    0%, 8% {
-        opacity: 0;
-        transform: translateX(0);
-    }
-    10% {
+    0% {
         opacity: 1;
         transform: translateX(0);
     }
-    48% {
+    36% {
         opacity: 1;
         transform: translateX(98px);
     }
-    51%, 100% {
+    40% {
         opacity: 0;
         transform: translateX(98px);
+    }
+    41%, 92% {
+        opacity: 0;
+        transform: translateX(0);
+    }
+    100% {
+        opacity: 1;
+        transform: translateX(0);
     }
 }
 
 @keyframes cs-check-1 {
-    0%, 18% {
+    0%, 7% {
         opacity: 0;
         transform: scale(0);
     }
-    21% {
+    9.5% {
         opacity: 1;
         transform: scale(1.3);
     }
-    24%, 100% {
+    12%, 68% {
         opacity: 1;
         transform: scale(1);
+    }
+    69%, 100% {
+        opacity: 0;
+        transform: scale(0);
     }
 }
 
 @keyframes cs-check-2 {
-    0%, 30% {
+    0%, 18% {
         opacity: 0;
         transform: scale(0);
     }
-    33% {
+    20.5% {
         opacity: 1;
         transform: scale(1.3);
     }
-    36%, 100% {
+    23%, 68% {
         opacity: 1;
         transform: scale(1);
+    }
+    69%, 100% {
+        opacity: 0;
+        transform: scale(0);
     }
 }
 
 @keyframes cs-check-3 {
-    0%, 41% {
+    0%, 29% {
         opacity: 0;
         transform: scale(0);
     }
-    44% {
+    31.5% {
         opacity: 1;
         transform: scale(1.3);
     }
-    47%, 100% {
+    34%, 68% {
         opacity: 1;
         transform: scale(1);
+    }
+    69%, 100% {
+        opacity: 0;
+        transform: scale(0);
     }
 }
 
 @keyframes cs-gate-open {
-    0%, 57% { transform: rotate(0deg); }
-    64%, 100% { transform: rotate(65deg); }
+    0%, 38% { transform: rotate(0deg); }
+    46%, 68% { transform: rotate(65deg); }
+    74%, 100% { transform: rotate(0deg); }
 }
 
+/* Sai inteiro pela direita (+210) e volta inteiro pela esquerda (−150) */
 @keyframes cs-load-go {
-    0%, 66% {
+    0%, 46% {
         transform: translateX(0);
         animation-timing-function: cubic-bezier(0.55, 0, 0.6, 1);
     }
-    88%, 100% { transform: translateX(150px); }
-}
-
-@keyframes cs-caption-check {
-    0% { opacity: 0; }
-    5%, 52% { opacity: 1; }
-    55%, 100% { opacity: 0; }
-}
-
-@keyframes cs-caption-approved {
-    0%, 54% { opacity: 0; }
-    57%, 70% { opacity: 1; }
-    73%, 100% { opacity: 0; }
-}
-
-@keyframes cs-caption-go {
-    0%, 71% { opacity: 0; }
-    74%, 92% { opacity: 1; }
-    100% { opacity: 0; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .loading-cs * {
-        animation: none !important;
+    68% { transform: translateX(210px); }
+    69% { transform: translateX(-150px); }
+    72% {
+        transform: translateX(-150px);
+        animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1);
     }
+    90%, 100% { transform: translateX(0); }
 }

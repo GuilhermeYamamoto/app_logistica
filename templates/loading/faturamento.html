@@ -1,9 +1,10 @@
-{# Loading do Faturamento (CSS em css/loading/faturamento.css).
+{# Loading do Faturamento (CSS em css/loading/faturamento.css,
+   base comum em css/loading/stage.css).
    Conta o processo da etapa: a nota fiscal de saída (DANFE) é impressa,
    transmitida para autorização, recebe o carimbo de autorizada e é
-   anexada ao pacote que vai para o cliente. #}
-<div class="loading-fa" role="status" aria-label="Carregando faturamento">
-    <svg class="fa-scene" viewBox="0 0 240 110" aria-hidden="true" focusable="false">
+   anexada ao pacote, que segue para o cliente. #}
+<div class="loading-stage loading-fa" role="status" aria-label="Carregando faturamento">
+    <svg class="loading-stage-scene fa-scene" viewBox="0 0 240 110" aria-hidden="true" focusable="false">
         <defs>
             <clipPath id="faPrintClip">
                 <rect x="0" y="0" width="240" height="55"/>
@@ -12,11 +13,13 @@
 
         <line class="fa-ground" x1="0" y1="100.5" x2="240" y2="100.5"/>
 
-        <!-- Pacote do cliente (recebe a nota no fim) -->
-        <rect class="fa-pallet" x="10" y="92" width="52" height="5" rx="1"/>
-        <rect class="fa-box" x="14" y="62" width="44" height="30" rx="1.5"/>
-        <rect class="fa-box-tape" x="13" y="60" width="46" height="3.5" rx="1"/>
-        <rect class="fa-box-label" x="18" y="80" width="12" height="8" rx="0.8"/>
+        <!-- Pacote do cliente (recebe a nota e segue para o cliente) -->
+        <g class="fa-package">
+            <rect class="fa-pallet" x="10" y="92" width="52" height="5" rx="1"/>
+            <rect class="fa-box" x="14" y="62" width="44" height="30" rx="1.5"/>
+            <rect class="fa-box-tape" x="13" y="60" width="46" height="3.5" rx="1"/>
+            <rect class="fa-box-label" x="18" y="80" width="12" height="8" rx="0.8"/>
+        </g>
 
         <!-- Autorização (nuvem) -->
         <path class="fa-cloud" d="M193 38a8 8 0 0 1 1-16a11 11 0 0 1 21-3a9 9 0 0 1 13 9a7.5 7.5 0 0 1-2 10z"/>
@@ -62,9 +65,5 @@
         </g>
     </svg>
 
-    <div class="fa-caption" aria-hidden="true">
-        <span class="fa-caption-step fa-caption-print">EMITINDO NOTA FISCAL</span>
-        <span class="fa-caption-step fa-caption-send">TRANSMITINDO NOTA</span>
-        <span class="fa-caption-step fa-caption-done">NOTA AUTORIZADA</span>
-    </div>
+    <div class="loading-stage-caption" aria-hidden="true">EMITINDO NOTA FISCAL</div>
 </div>

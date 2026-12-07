@@ -1,36 +1,25 @@
 /* =========================================================
    LOADING — RECEBIMENTO QUALIDADE
    Marcação em templates/loading/recebimento_qualidade.html.
+   Base comum (legenda, cena, movimento reduzido) em stage.css.
 
-   Ciclo (--rq-cycle):
-     0–38%   lupa passa pelo material na bancada (inspeção)
-     38–68%  visor da câmera: 3 fotos com flash
+   A lupa já está sobre a caixa no primeiro quadro.
+
+   Ciclo (--rq-cycle), emendado sem piscar:
+     0–26%   lupa varre o material na bancada (inspeção)
+     28–62%  visor da câmera: 3 fotos com flash
              (embalagem, produto e amostragem)
-     70–77%  etiqueta impressa é colada na caixa
-     77–84%  selo de qualidade aprovada
-     92–100% cena some para recomeçar
+     62–69%  etiqueta impressa é colada na caixa
+     69–76%  selo de qualidade aprovada
+     88–94%  fotos, etiqueta e selo saem para o próximo material
+     92–100% lupa volta ao começo
 
    Os estilos-base mostram o estado final (material aprovado),
    que é o que aparece quando o usuário prefere menos movimento.
 ========================================================= */
 
 .loading-rq {
-    --rq-cycle: 4.2s;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
-}
-
-.rq-scene {
-    display: block;
-    width: 240px;
-    height: 110px;
-    overflow: visible;
-}
-
-.rq-scene * {
-    transform-box: fill-box;
+    --rq-cycle: 2.6s;
 }
 
 /* ---------- Bancada ---------- */
@@ -214,105 +203,80 @@
     stroke-linejoin: round;
 }
 
-/* ---------- Cena inteira (aparece e some a cada ciclo) ---------- */
-
-.rq-actors {
-    animation: rq-scene-fade var(--rq-cycle) linear infinite;
-}
-
-/* ---------- Legenda ---------- */
-
-.rq-caption {
-    position: relative;
-    width: 240px;
-    height: 16px;
-}
-
-.rq-caption-step {
-    position: absolute;
-    inset: 0;
-    color: rgba(255, 255, 255, 0.92);
-    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    line-height: 16px;
-    text-align: center;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
-}
-
-.rq-caption-inspect {
-    opacity: 0;
-    animation: rq-caption-inspect var(--rq-cycle) linear infinite;
-}
-
-.rq-caption-photos {
-    opacity: 0;
-    animation: rq-caption-photos var(--rq-cycle) linear infinite;
-}
-
-.rq-caption-approved {
-    opacity: 1;
-    animation: rq-caption-approved var(--rq-cycle) linear infinite;
-}
-
 /* ---------- Keyframes ---------- */
 
-@keyframes rq-scene-fade {
-    0% { opacity: 0; }
-    5%, 92% { opacity: 1; }
-    100% { opacity: 0; }
-}
-
-/* A lupa entra pela esquerda, varre a caixa e volta conferindo */
+/* A lupa varre a caixa, sai para as fotos e volta no fim do ciclo */
 @keyframes rq-lens-sweep {
     0% {
-        opacity: 0;
-        transform: translate(-14px, 4px);
-    }
-    6% {
         opacity: 1;
         transform: translate(0, 0);
     }
-    18% { transform: translate(34px, -2px); }
-    27% { transform: translate(12px, 2px); }
-    34% {
+    12% { transform: translate(34px, -2px); }
+    20% { transform: translate(12px, 2px); }
+    26% {
         opacity: 1;
         transform: translate(26px, 0);
     }
-    38%, 100% {
+    31%, 90% {
         opacity: 0;
         transform: translate(26px, 0);
+    }
+    91% {
+        opacity: 0;
+        transform: translate(0, 0);
+    }
+    100% {
+        opacity: 1;
+        transform: translate(0, 0);
     }
 }
 
 @keyframes rq-viewfinder {
-    0%, 37% {
+    0%, 28% {
         opacity: 0;
         transform: scale(1.12);
     }
-    41%, 64% {
+    32%, 60% {
         opacity: 1;
         transform: scale(1);
     }
-    68%, 100% {
+    64%, 100% {
         opacity: 0;
         transform: scale(1);
     }
 }
 
 @keyframes rq-flash {
-    0%, 44% { opacity: 0; }
-    44.6% { opacity: 0.85; }
-    47.5%, 52% { opacity: 0; }
-    52.6% { opacity: 0.85; }
-    55.5%, 60% { opacity: 0; }
-    60.6% { opacity: 0.85; }
-    63.5%, 100% { opacity: 0; }
+    0%, 35.5% { opacity: 0; }
+    36% { opacity: 0.85; }
+    39%, 45.5% { opacity: 0; }
+    46% { opacity: 0.85; }
+    49%, 55.5% { opacity: 0; }
+    56% { opacity: 0.85; }
+    59%, 100% { opacity: 0; }
 }
 
 @keyframes rq-photo-1 {
-    0%, 45% {
+    0%, 36% {
+        opacity: 0;
+        transform: scale(0.6);
+    }
+    38% {
+        opacity: 1;
+        transform: scale(1.08);
+    }
+    40%, 88% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    94%, 100% {
+        opacity: 0;
+        transform: scale(0.6);
+    }
+}
+
+@keyframes rq-photo-2 {
+    0%, 46% {
         opacity: 0;
         transform: scale(0.6);
     }
@@ -320,92 +284,69 @@
         opacity: 1;
         transform: scale(1.08);
     }
-    50%, 100% {
+    50%, 88% {
         opacity: 1;
         transform: scale(1);
     }
-}
-
-@keyframes rq-photo-2 {
-    0%, 53% {
+    94%, 100% {
         opacity: 0;
         transform: scale(0.6);
-    }
-    56% {
-        opacity: 1;
-        transform: scale(1.08);
-    }
-    58%, 100% {
-        opacity: 1;
-        transform: scale(1);
     }
 }
 
 @keyframes rq-photo-3 {
-    0%, 61% {
+    0%, 56% {
         opacity: 0;
         transform: scale(0.6);
     }
-    64% {
+    58% {
         opacity: 1;
         transform: scale(1.08);
     }
-    66%, 100% {
+    60%, 88% {
         opacity: 1;
         transform: scale(1);
+    }
+    94%, 100% {
+        opacity: 0;
+        transform: scale(0.6);
     }
 }
 
 @keyframes rq-label-stick {
-    0%, 70% {
+    0%, 62% {
         opacity: 0;
         transform: scale(0) rotate(-8deg);
     }
-    74% {
+    66% {
         opacity: 1;
         transform: scale(1.15) rotate(2deg);
     }
-    77%, 100% {
+    69%, 88% {
         opacity: 1;
         transform: scale(1) rotate(0deg);
+    }
+    94%, 100% {
+        opacity: 0;
+        transform: scale(0.8) rotate(0deg);
     }
 }
 
 @keyframes rq-seal {
-    0%, 77% {
+    0%, 69% {
         opacity: 0;
         transform: rotate(-12deg) scale(0);
     }
-    81% {
+    73% {
         opacity: 1;
         transform: rotate(-12deg) scale(1.25);
     }
-    84%, 100% {
+    76%, 88% {
         opacity: 1;
         transform: rotate(-12deg) scale(1);
     }
-}
-
-@keyframes rq-caption-inspect {
-    0% { opacity: 0; }
-    5%, 35% { opacity: 1; }
-    38%, 100% { opacity: 0; }
-}
-
-@keyframes rq-caption-photos {
-    0%, 37% { opacity: 0; }
-    40%, 65% { opacity: 1; }
-    68%, 100% { opacity: 0; }
-}
-
-@keyframes rq-caption-approved {
-    0%, 67% { opacity: 0; }
-    70%, 92% { opacity: 1; }
-    100% { opacity: 0; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .loading-rq * {
-        animation: none !important;
+    94%, 100% {
+        opacity: 0;
+        transform: rotate(-12deg) scale(0);
     }
 }

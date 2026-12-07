@@ -1,38 +1,28 @@
 /* =========================================================
    LOADING — BENEFICIAMENTO
    Marcação em templates/loading/beneficiamento.html.
+   Base comum (legenda, cena, movimento reduzido) em stage.css.
 
-   Ciclo (--bn-cycle):
-     0–20%   talha leva o cesto do lote pelo trilho até o tanque
-     22–34%  cesto desce e mergulha no banho
-     34–58%  tratamento: bolhas sobem e os parafusos mudam de acabamento
+   Linha de banho contínua: um lote chega pela talha, mergulha, sai pela
+   direita e o próximo já vem chegando. No primeiro quadro a talha já
+   está quase sobre o tanque.
+
+   Ciclo (--bn-cycle), emendado sem piscar:
+     0–12%   talha termina de levar o cesto do lote até o tanque
+     12–20%  cesto desce e mergulha no banho
+     20–42%  tratamento: bolhas sobem e os parafusos mudam de acabamento
              (aço cru → zincado amarelo), visível pelo líquido
-     58–70%  cesto sobe, pingando
-     66–76%  brilho do acabamento novo
-     74–80%  material tratado (✓)
-     92–100% cena some para recomeçar
+     42–52%  cesto sobe, pingando
+     52–63%  brilho do acabamento novo e material tratado (✓)
+     70–86%  talha leva o lote tratado para a direita
+     87–100% próximo lote (aço cru) entra pela esquerda
 
    Os estilos-base mostram o estado final (lote tratado, fora do banho),
    que é o que aparece quando o usuário prefere menos movimento.
 ========================================================= */
 
 .loading-bn {
-    --bn-cycle: 5s;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
-}
-
-.bn-scene {
-    display: block;
-    width: 240px;
-    height: 110px;
-    overflow: visible;
-}
-
-.bn-scene * {
-    transform-box: fill-box;
+    --bn-cycle: 2.6s;
 }
 
 /* ---------- Trilho e chão ---------- */
@@ -216,88 +206,68 @@
     stroke-linejoin: round;
 }
 
-/* ---------- Cena inteira (aparece e some a cada ciclo) ---------- */
-
-.bn-actors {
-    animation: bn-scene-fade var(--bn-cycle) linear infinite;
-}
-
-/* ---------- Legenda ---------- */
-
-.bn-caption {
-    position: relative;
-    width: 240px;
-    height: 16px;
-}
-
-.bn-caption-step {
-    position: absolute;
-    inset: 0;
-    color: rgba(255, 255, 255, 0.92);
-    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    line-height: 16px;
-    text-align: center;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
-}
-
-.bn-caption-carry {
-    opacity: 0;
-    animation: bn-caption-carry var(--bn-cycle) linear infinite;
-}
-
-.bn-caption-bath {
-    opacity: 0;
-    animation: bn-caption-bath var(--bn-cycle) linear infinite;
-}
-
-.bn-caption-done {
-    opacity: 1;
-    animation: bn-caption-done var(--bn-cycle) linear infinite;
-}
-
 /* ---------- Keyframes ---------- */
 
-@keyframes bn-scene-fade {
-    0% { opacity: 0; }
-    5%, 92% { opacity: 1; }
-    100% { opacity: 0; }
-}
-
+/* Sai pela direita sumindo e volta pela esquerda aparecendo; dos 90%
+   até os 12% do ciclo seguinte é a chegada do próximo lote */
 @keyframes bn-carriage {
-    0% { transform: translateX(-90px); }
-    20%, 100% { transform: translateX(0); }
+    0% {
+        opacity: 1;
+        transform: translateX(-50px);
+        animation-timing-function: ease-out;
+    }
+    12%, 70% {
+        opacity: 1;
+        transform: translateX(0);
+        animation-timing-function: ease-in;
+    }
+    86% {
+        opacity: 0;
+        transform: translateX(90px);
+    }
+    87%, 90% {
+        opacity: 0;
+        transform: translateX(-90px);
+        animation-timing-function: linear;
+    }
+    100% {
+        opacity: 1;
+        transform: translateX(-50px);
+    }
 }
 
 /* Cabo de 8px; mergulhado fica com 48px (o cesto desce 40px) */
 @keyframes bn-cable {
-    0%, 22% { transform: scaleY(1); }
-    34%, 58% { transform: scaleY(6); }
-    70%, 100% { transform: scaleY(1); }
+    0%, 12% { transform: scaleY(1); }
+    20%, 42% { transform: scaleY(6); }
+    52%, 100% { transform: scaleY(1); }
 }
 
 @keyframes bn-basket {
-    0%, 22% { transform: translateY(0); }
-    34%, 58% { transform: translateY(40px); }
-    70%, 100% { transform: translateY(0); }
+    0%, 12% { transform: translateY(0); }
+    20%, 42% { transform: translateY(40px); }
+    52%, 100% { transform: translateY(0); }
 }
 
 @keyframes bn-liquid-level {
-    0%, 28% { transform: translateY(0); }
-    34%, 58% { transform: translateY(-2px); }
-    64%, 100% { transform: translateY(0); }
+    0%, 16% { transform: translateY(0); }
+    20%, 42% { transform: translateY(-2px); }
+    48%, 100% { transform: translateY(0); }
 }
 
+/* O lote seguinte chega cru: a troca acontece com a talha invisível */
 @keyframes bn-bolt-finish {
-    0%, 38% {
+    0%, 24% {
         fill: #94a3b8;
         stroke: #475569;
     }
-    56%, 100% {
+    40%, 86% {
         fill: #fbbf24;
         stroke: #b45309;
+    }
+    87%, 100% {
+        fill: #94a3b8;
+        stroke: #475569;
     }
 }
 
@@ -307,9 +277,9 @@
 }
 
 @keyframes bn-bubbles-on {
-    0%, 33% { opacity: 0; }
-    37%, 57% { opacity: 1; }
-    60%, 100% { opacity: 0; }
+    0%, 19% { opacity: 0; }
+    23%, 41% { opacity: 1; }
+    44%, 100% { opacity: 0; }
 }
 
 @keyframes bn-bubble-rise {
@@ -325,94 +295,82 @@
 }
 
 @keyframes bn-drip-1 {
-    0%, 66% {
+    0%, 48% {
         opacity: 0;
         transform: translateY(0);
     }
-    67% { opacity: 1; }
-    73%, 100% {
+    49% { opacity: 1; }
+    55%, 100% {
         opacity: 0;
         transform: translateY(9px);
     }
 }
 
 @keyframes bn-drip-2 {
-    0%, 70% {
+    0%, 52% {
         opacity: 0;
         transform: translateY(0);
     }
-    71% { opacity: 1; }
-    77%, 100% {
+    53% { opacity: 1; }
+    59%, 100% {
         opacity: 0;
         transform: translateY(9px);
     }
 }
 
 @keyframes bn-sparkle {
-    0%, 66% {
+    0%, 52% {
         opacity: 0;
         transform: scale(0) rotate(0deg);
     }
-    70% {
+    56% {
         opacity: 1;
         transform: scale(1.3) rotate(45deg);
     }
-    74%, 100% {
+    60%, 86% {
         opacity: 1;
         transform: scale(1) rotate(45deg);
+    }
+    87%, 100% {
+        opacity: 0;
+        transform: scale(0) rotate(0deg);
     }
 }
 
 @keyframes bn-sparkle-late {
-    0%, 70% {
+    0%, 55% {
         opacity: 0;
         transform: scale(0) rotate(0deg);
     }
-    74% {
+    59% {
         opacity: 1;
         transform: scale(1.3) rotate(45deg);
     }
-    78%, 100% {
+    63%, 86% {
         opacity: 1;
         transform: scale(1) rotate(45deg);
+    }
+    87%, 100% {
+        opacity: 0;
+        transform: scale(0) rotate(0deg);
     }
 }
 
 @keyframes bn-done {
-    0%, 74% {
+    0%, 56% {
         opacity: 0;
         transform: scale(0);
     }
-    78% {
+    59% {
         opacity: 1;
         transform: scale(1.25);
     }
-    81%, 100% {
+    62%, 72% {
         opacity: 1;
         transform: scale(1);
     }
-}
-
-@keyframes bn-caption-carry {
-    0% { opacity: 0; }
-    5%, 21% { opacity: 1; }
-    24%, 100% { opacity: 0; }
-}
-
-@keyframes bn-caption-bath {
-    0%, 22% { opacity: 0; }
-    25%, 60% { opacity: 1; }
-    63%, 100% { opacity: 0; }
-}
-
-@keyframes bn-caption-done {
-    0%, 61% { opacity: 0; }
-    64%, 92% { opacity: 1; }
-    100% { opacity: 0; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .loading-bn * {
-        animation: none !important;
+    78%, 100% {
+        opacity: 0;
+        transform: scale(0);
     }
 }

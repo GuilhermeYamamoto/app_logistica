@@ -1,9 +1,10 @@
-{# Loading da Estocagem (CSS em css/loading/estocagem.css).
+{# Loading da Estocagem (CSS em css/loading/estocagem.css,
+   base comum em css/loading/stage.css).
    Conta o processo da etapa: o endereço livre do porta-palete é
    localizado, a empilhadeira leva o material, ergue, coloca na posição
    e o endereço passa a constar como ocupado (estocado). #}
-<div class="loading-st" role="status" aria-label="Carregando estocagem">
-    <svg class="st-scene" viewBox="0 0 240 110" aria-hidden="true" focusable="false">
+<div class="loading-stage loading-st" role="status" aria-label="Carregando estocagem">
+    <svg class="loading-stage-scene st-scene" viewBox="0 0 240 110" aria-hidden="true" focusable="false">
         <!-- Chão e porta-palete com o estoque atual (fixos) -->
         <line class="st-ground" x1="0" y1="100.5" x2="240" y2="100.5"/>
 
@@ -62,9 +63,5 @@
         </g>
     </svg>
 
-    <div class="st-caption" aria-hidden="true">
-        <span class="st-caption-step st-caption-find">LOCALIZANDO ENDEREÇO</span>
-        <span class="st-caption-step st-caption-store">ESTOCANDO MATERIAL</span>
-        <span class="st-caption-step st-caption-done">MATERIAL ESTOCADO</span>
-    </div>
+    <div class="loading-stage-caption" aria-hidden="true">ESTOCANDO MATERIAL</div>
 </div>

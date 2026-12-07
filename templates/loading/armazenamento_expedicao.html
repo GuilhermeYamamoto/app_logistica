@@ -1,10 +1,11 @@
-{# Loading do Armazenamento Expedição (CSS em css/loading/armazenamento_expedicao.css).
+{# Loading do Armazenamento Expedição (CSS em css/loading/armazenamento_expedicao.css,
+   base comum em css/loading/stage.css).
    Conta o processo da etapa: o funcionário leva o material já empacotado
    com a paleteira até a área de expedição, lê o código do local (como no
    botão "LER CÓDIGO") e o material fica guardado junto à doca, pronto
    para o motorista buscar. #}
-<div class="loading-ae" role="status" aria-label="Carregando armazenamento expedição">
-    <svg class="ae-scene" viewBox="0 0 240 110" aria-hidden="true" focusable="false">
+<div class="loading-stage loading-ae" role="status" aria-label="Carregando armazenamento expedição">
+    <svg class="loading-stage-scene ae-scene" viewBox="0 0 240 110" aria-hidden="true" focusable="false">
         <!-- Doca de expedição (fixa) -->
         <rect class="ae-wall" x="162" y="0" width="78" height="100"/>
         <rect class="ae-door-opening" x="168" y="30" width="66" height="70"/>
@@ -15,7 +16,7 @@
             <rect class="ae-truck-light" x="176" y="84" width="4" height="4" rx="1"/>
             <rect class="ae-truck-light" x="222" y="84" width="4" height="4" rx="1"/>
         </g>
-        <!-- Portão da doca: sobe no fim, mostrando o caminhão à espera -->
+        <!-- Portão da doca: sobe após a leitura, mostrando o caminhão à espera -->
         <g class="ae-shutter">
             <rect class="ae-shutter-panel" x="168" y="31" width="66" height="69"/>
             <path class="ae-shutter-slats" d="M168 39h66M168 47h66M168 55h66M168 63h66M168 71h66M168 79h66M168 87h66M168 95h66"/>
@@ -74,9 +75,5 @@
         </g>
     </svg>
 
-    <div class="ae-caption" aria-hidden="true">
-        <span class="ae-caption-step ae-caption-move">LEVANDO À EXPEDIÇÃO</span>
-        <span class="ae-caption-step ae-caption-scan">LENDO CÓDIGO DO LOCAL</span>
-        <span class="ae-caption-step ae-caption-ready">PRONTO PARA EXPEDIÇÃO</span>
-    </div>
+    <div class="loading-stage-caption" aria-hidden="true">GUARDANDO NA EXPEDIÇÃO</div>
 </div>

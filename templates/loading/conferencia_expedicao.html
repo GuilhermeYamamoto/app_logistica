@@ -1,9 +1,10 @@
-{# Loading da Conferência Expedição (CSS em css/loading/conferencia_expedicao.css).
+{# Loading da Conferência Expedição (CSS em css/loading/conferencia_expedicao.css,
+   base comum em css/loading/stage.css).
    Conta o processo da etapa: com o pedido no tablet, o supervisor percorre
    os locais da expedição, descarta o local errado, encontra o local
    indicado no sistema, confere os volumes do pedido e valida. #}
-<div class="loading-ce" role="status" aria-label="Carregando conferência expedição">
-    <svg class="ce-scene" viewBox="0 0 240 110" aria-hidden="true" focusable="false">
+<div class="loading-stage loading-ce" role="status" aria-label="Carregando conferência expedição">
+    <svg class="loading-stage-scene ce-scene" viewBox="0 0 240 110" aria-hidden="true" focusable="false">
         <!-- Tablet do supervisor com o pedido -->
         <rect class="ce-tablet" x="6" y="12" width="78" height="86" rx="6"/>
         <rect class="ce-screen" x="11" y="17" width="68" height="76" rx="3"/>
@@ -91,9 +92,5 @@
         </g>
     </svg>
 
-    <div class="ce-caption" aria-hidden="true">
-        <span class="ce-caption-step ce-caption-find">LOCALIZANDO MATERIAL</span>
-        <span class="ce-caption-step ce-caption-count">CONFERINDO VOLUMES</span>
-        <span class="ce-caption-step ce-caption-done">PEDIDO VALIDADO</span>
-    </div>
+    <div class="loading-stage-caption" aria-hidden="true">CONFERINDO EXPEDIÇÃO</div>
 </div>

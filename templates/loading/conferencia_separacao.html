@@ -1,9 +1,11 @@
-{# Loading da Conferência Separação (CSS em css/loading/conferencia_separacao.css).
+{# Loading da Conferência Separação (CSS em css/loading/conferencia_separacao.css,
+   base comum em css/loading/stage.css).
    Conta o processo da etapa: o supervisor confere volume por volume do
    material separado (semáforo em atenção); aprovado, o semáforo fica
-   verde, a cancela abre e o material segue para a próxima etapa. #}
-<div class="loading-cs" role="status" aria-label="Carregando conferência separação">
-    <svg class="cs-scene" viewBox="0 0 240 110" aria-hidden="true" focusable="false">
+   verde, a cancela abre, o material segue para a próxima etapa e o
+   próximo chega para ser conferido. #}
+<div class="loading-stage loading-cs" role="status" aria-label="Carregando conferência separação">
+    <svg class="loading-stage-scene cs-scene" viewBox="0 0 240 110" aria-hidden="true" focusable="false">
         <defs>
             <linearGradient id="csScan" x1="0" y1="0" x2="1" y2="0">
                 <stop offset="0" stop-color="#34d399" stop-opacity="0"/>
@@ -28,6 +30,11 @@
             <circle class="cs-lamp cs-lamp-red" cx="208" cy="23.5" r="5"/>
             <circle class="cs-lamp cs-lamp-amber" cx="208" cy="36" r="5"/>
             <circle class="cs-lamp cs-lamp-green" cx="208" cy="48.5" r="5"/>
+
+            <!-- Cancela: abre quando a separação é aprovada (fica atrás do
+                 material, que passa na frente dela ao seguir adiante) -->
+            <rect class="cs-gate" x="150" y="78" width="58" height="4" rx="1.5" fill="url(#csGateStripes)"/>
+            <circle class="cs-gate-pivot" cx="208" cy="80" r="3.5"/>
 
             <!-- Material separado no palete (segue adiante quando liberado) -->
             <g class="cs-load">
@@ -61,16 +68,8 @@
                 <rect x="28" y="44" width="18" height="56" fill="url(#csScan)"/>
                 <rect class="cs-scan-line" x="36" y="44" width="2" height="56" rx="1"/>
             </g>
-
-            <!-- Cancela: abre quando a separação é aprovada -->
-            <rect class="cs-gate" x="150" y="78" width="58" height="4" rx="1.5" fill="url(#csGateStripes)"/>
         </g>
-        <circle class="cs-gate-pivot" cx="208" cy="80" r="3.5"/>
     </svg>
 
-    <div class="cs-caption" aria-hidden="true">
-        <span class="cs-caption-step cs-caption-check">CONFERINDO SEPARAÇÃO</span>
-        <span class="cs-caption-step cs-caption-approved">SEPARAÇÃO APROVADA</span>
-        <span class="cs-caption-step cs-caption-go">LIBERADO PARA SEGUIR</span>
-    </div>
+    <div class="loading-stage-caption" aria-hidden="true">CONFERINDO SEPARAÇÃO</div>
 </div>

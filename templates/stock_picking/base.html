@@ -7,6 +7,7 @@
 {% block head %}
     <link rel="stylesheet" href="{{ url_for('static', path='css/stock_picking/base.css') }}?v={{ static_asset_version('css/stock_picking/base.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', path='css/stock_picking/chat-widget.css') }}?v={{ static_asset_version('css/stock_picking/chat-widget.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', path='css/loading/stage.css') }}?v={{ static_asset_version('css/loading/stage.css') }}">
     {% block inventory_head %}{% endblock %}
 {% endblock %}
 

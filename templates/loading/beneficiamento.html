@@ -1,9 +1,11 @@
-{# Loading do Beneficiamento (CSS em css/loading/beneficiamento.css).
+{# Loading do Beneficiamento (CSS em css/loading/beneficiamento.css,
+   base comum em css/loading/stage.css).
    Conta o processo da etapa: o lote montado vai pela talha até o tanque,
    é mergulhado no banho de tratamento superficial (bolhas), sai com o
-   acabamento novo (cor diferente, brilho) e é liberado. #}
-<div class="loading-bn" role="status" aria-label="Carregando beneficiamento">
-    <svg class="bn-scene" viewBox="0 0 240 110" aria-hidden="true" focusable="false">
+   acabamento novo (cor diferente, brilho), é liberado e segue adiante
+   enquanto o próximo lote chega. #}
+<div class="loading-stage loading-bn" role="status" aria-label="Carregando beneficiamento">
+    <svg class="loading-stage-scene bn-scene" viewBox="0 0 240 110" aria-hidden="true" focusable="false">
         <defs>
             <clipPath id="bnLiquidClip">
                 <rect x="83" y="62" width="74" height="35"/>
@@ -72,9 +74,5 @@
         </g>
     </svg>
 
-    <div class="bn-caption" aria-hidden="true">
-        <span class="bn-caption-step bn-caption-carry">LEVANDO LOTE AO BANHO</span>
-        <span class="bn-caption-step bn-caption-bath">TRATAMENTO NO BANHO</span>
-        <span class="bn-caption-step bn-caption-done">MATERIAL TRATADO</span>
-    </div>
+    <div class="loading-stage-caption" aria-hidden="true">TRATAMENTO NO BANHO</div>
 </div>

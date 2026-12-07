@@ -1,35 +1,25 @@
 /* =========================================================
    LOADING — SEPARAÇÃO
    Marcação em templates/loading/separacao.html.
+   Base comum (legenda, cena, movimento reduzido) em stage.css.
 
-   Ciclo (--sp-cycle):
-     10–50%  três itens saem da prateleira e caem na embalagem;
+   O primeiro quadro já mostra a prateleira com o material e a embalagem
+   aberta na balança; o primeiro item sai logo em seguida.
+
+   Ciclo (--sp-cycle), emendado sem piscar:
+     2–32%   três itens saem da prateleira e caem na embalagem;
              a cada item o prato afunda e o visor soma o peso
-     52–64%  visor pisca enquanto o peso estabiliza
-     66–75%  embalagem é fechada e o peso é conferido (✓)
-     92–100% cena some para recomeçar
+     34–42%  visor pisca enquanto o peso estabiliza
+     44–55%  embalagem é fechada e o peso é conferido (✓)
+     74–84%  embalagem pronta sai da balança e o visor volta à tara
+     85–94%  nova embalagem aberta e a prateleira é reabastecida
 
    Os estilos-base mostram o estado final (material separado e pesado),
    que é o que aparece quando o usuário prefere menos movimento.
 ========================================================= */
 
 .loading-sp {
-    --sp-cycle: 4.6s;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
-}
-
-.sp-scene {
-    display: block;
-    width: 240px;
-    height: 110px;
-    overflow: visible;
-}
-
-.sp-scene * {
-    transform-box: fill-box;
+    --sp-cycle: 2.6s;
 }
 
 /* ---------- Chão e prateleira ---------- */
@@ -100,6 +90,10 @@
 
 .sp-weigh {
     animation: sp-weigh-dip var(--sp-cycle) infinite;
+}
+
+.sp-box {
+    animation: sp-box var(--sp-cycle) infinite;
 }
 
 .sp-box-body {
@@ -183,165 +177,171 @@
     stroke-linejoin: round;
 }
 
-/* ---------- Cena inteira (aparece e some a cada ciclo) ---------- */
-
-.sp-actors {
-    animation: sp-scene-fade var(--sp-cycle) linear infinite;
-}
-
-/* ---------- Legenda ---------- */
-
-.sp-caption {
-    position: relative;
-    width: 240px;
-    height: 16px;
-}
-
-.sp-caption-step {
-    position: absolute;
-    inset: 0;
-    color: rgba(255, 255, 255, 0.92);
-    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    line-height: 16px;
-    text-align: center;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
-}
-
-.sp-caption-pick {
-    opacity: 0;
-    animation: sp-caption-pick var(--sp-cycle) linear infinite;
-}
-
-.sp-caption-weigh {
-    opacity: 0;
-    animation: sp-caption-weigh var(--sp-cycle) linear infinite;
-}
-
-.sp-caption-done {
-    opacity: 1;
-    animation: sp-caption-done var(--sp-cycle) linear infinite;
-}
-
 /* ---------- Keyframes ---------- */
 
-@keyframes sp-scene-fade {
-    0% { opacity: 0; }
-    5%, 92% { opacity: 1; }
-    100% { opacity: 0; }
-}
-
-/* Cada item sobe em arco a partir da prateleira e cai na embalagem */
+/* Cada item sobe em arco a partir da prateleira e cai na embalagem.
+   Dentro dela fica escondido atrás da caixa; no fim do ciclo some e
+   reaparece na prateleira (reabastecida). */
 @keyframes sp-bolt-1 {
-    0%, 10% {
+    0%, 2% {
+        opacity: 1;
         transform: translate(0, 0) rotate(0deg);
         animation-timing-function: ease-out;
     }
-    15% {
+    7% {
         transform: translate(72px, -26px) rotate(150deg);
         animation-timing-function: ease-in;
     }
-    20%, 100% { transform: translate(143px, 40px) rotate(180deg); }
+    12%, 74% {
+        opacity: 1;
+        transform: translate(143px, 40px) rotate(180deg);
+    }
+    75%, 85% {
+        opacity: 0;
+        transform: translate(143px, 40px) rotate(180deg);
+    }
+    86% {
+        opacity: 0;
+        transform: translate(0, 0) rotate(0deg);
+    }
+    94%, 100% {
+        opacity: 1;
+        transform: translate(0, 0) rotate(0deg);
+    }
 }
 
 @keyframes sp-bolt-2 {
-    0%, 24% {
+    0%, 12% {
+        opacity: 1;
         transform: translate(0, 0) rotate(0deg);
         animation-timing-function: ease-out;
     }
-    29% {
+    17% {
         transform: translate(64px, -26px) rotate(150deg);
         animation-timing-function: ease-in;
     }
-    34%, 100% { transform: translate(127px, 40px) rotate(180deg); }
+    22%, 74% {
+        opacity: 1;
+        transform: translate(127px, 40px) rotate(180deg);
+    }
+    75%, 85% {
+        opacity: 0;
+        transform: translate(127px, 40px) rotate(180deg);
+    }
+    86% {
+        opacity: 0;
+        transform: translate(0, 0) rotate(0deg);
+    }
+    94%, 100% {
+        opacity: 1;
+        transform: translate(0, 0) rotate(0deg);
+    }
 }
 
 @keyframes sp-bolt-3 {
-    0%, 38% {
+    0%, 22% {
+        opacity: 1;
         transform: translate(0, 0) rotate(0deg);
         animation-timing-function: ease-out;
     }
-    43% {
+    27% {
         transform: translate(56px, -26px) rotate(150deg);
         animation-timing-function: ease-in;
     }
-    48%, 100% { transform: translate(111px, 40px) rotate(180deg); }
+    32%, 74% {
+        opacity: 1;
+        transform: translate(111px, 40px) rotate(180deg);
+    }
+    75%, 85% {
+        opacity: 0;
+        transform: translate(111px, 40px) rotate(180deg);
+    }
+    86% {
+        opacity: 0;
+        transform: translate(0, 0) rotate(0deg);
+    }
+    94%, 100% {
+        opacity: 1;
+        transform: translate(0, 0) rotate(0deg);
+    }
 }
 
 @keyframes sp-weigh-dip {
-    0%, 20% { transform: translateY(0); }
-    21% { transform: translateY(1.8px); }
-    23%, 34% { transform: translateY(0); }
-    35% { transform: translateY(1.8px); }
-    37%, 48% { transform: translateY(0); }
-    49% { transform: translateY(1.8px); }
-    51%, 100% { transform: translateY(0); }
+    0%, 12% { transform: translateY(0); }
+    13% { transform: translateY(1.8px); }
+    15%, 22% { transform: translateY(0); }
+    23% { transform: translateY(1.8px); }
+    25%, 32% { transform: translateY(0); }
+    33% { transform: translateY(1.8px); }
+    35%, 100% { transform: translateY(0); }
 }
 
 /* Valores empilhados a cada 14px: 0,00 → 4,15 → 8,30 → 12,45 */
 @keyframes sp-display-count {
-    0%, 20% { transform: translateY(0); }
-    22.5%, 34% { transform: translateY(-14px); }
-    36.5%, 48% { transform: translateY(-28px); }
-    50.5% { transform: translateY(-42px); opacity: 1; }
-    54% { transform: translateY(-42px); opacity: 0.25; }
-    57% { transform: translateY(-42px); opacity: 1; }
-    60% { transform: translateY(-42px); opacity: 0.25; }
-    63%, 100% { transform: translateY(-42px); opacity: 1; }
+    0%, 12% { transform: translateY(0); }
+    14.5%, 22% { transform: translateY(-14px); }
+    24.5%, 32% { transform: translateY(-28px); }
+    34.5% { transform: translateY(-42px); opacity: 1; }
+    38% { transform: translateY(-42px); opacity: 0.25; }
+    42%, 84% { transform: translateY(-42px); opacity: 1; }
+    84.5%, 100% { transform: translateY(0); opacity: 1; }
+}
+
+/* Embalagem pronta sai pela direita; a nova desce já aberta */
+@keyframes sp-box {
+    0%, 74% {
+        opacity: 1;
+        transform: translate(0, 0);
+        animation-timing-function: ease-in;
+    }
+    84% {
+        opacity: 0;
+        transform: translate(20px, 0);
+    }
+    85% {
+        opacity: 0;
+        transform: translate(0, -12px);
+        animation-timing-function: ease-out;
+    }
+    94%, 100% {
+        opacity: 1;
+        transform: translate(0, 0);
+    }
 }
 
 @keyframes sp-flap-left {
-    0%, 66% { transform: rotate(-135deg); }
-    71%, 100% { transform: rotate(0deg); }
+    0%, 44% { transform: rotate(-135deg); }
+    49%, 84% { transform: rotate(0deg); }
+    85%, 100% { transform: rotate(-135deg); }
 }
 
 @keyframes sp-flap-right {
-    0%, 67% { transform: rotate(135deg); }
-    72%, 100% { transform: rotate(0deg); }
+    0%, 45% { transform: rotate(135deg); }
+    50%, 84% { transform: rotate(0deg); }
+    85%, 100% { transform: rotate(135deg); }
 }
 
 @keyframes sp-tape {
-    0%, 72% { transform: scaleY(0); }
-    76%, 100% { transform: scaleY(1); }
+    0%, 50% { transform: scaleY(0); }
+    54%, 84% { transform: scaleY(1); }
+    85%, 100% { transform: scaleY(0); }
 }
 
 @keyframes sp-ok {
-    0%, 66% {
+    0%, 48% {
         opacity: 0;
         transform: scale(0);
     }
-    70% {
+    52% {
         opacity: 1;
         transform: scale(1.25);
     }
-    73%, 100% {
+    55%, 74% {
         opacity: 1;
         transform: scale(1);
     }
-}
-
-@keyframes sp-caption-pick {
-    0% { opacity: 0; }
-    5%, 49% { opacity: 1; }
-    52%, 100% { opacity: 0; }
-}
-
-@keyframes sp-caption-weigh {
-    0%, 50% { opacity: 0; }
-    53%, 63% { opacity: 1; }
-    66%, 100% { opacity: 0; }
-}
-
-@keyframes sp-caption-done {
-    0%, 65% { opacity: 0; }
-    68%, 92% { opacity: 1; }
-    100% { opacity: 0; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .loading-sp * {
-        animation: none !important;
+    78%, 100% {
+        opacity: 0;
+        transform: scale(0);
     }
 }
