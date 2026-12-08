@@ -1,0 +1,95 @@
+{# Loading do Recebimento Fiscal (CSS em css/loading/recebimento_fiscal.css,
+   base comum em css/loading/stage.css).
+   Conta o processo da etapa: com o caminhão do fornecedor encostado na
+   doca, cada volume descarregado tem os itens conferidos na nota fiscal
+   até o carimbo de conferido, e segue para dentro. #}
+<div class="loading-stage loading-rf" role="status" aria-label="Carregando recebimento fiscal">
+    <svg class="loading-stage-scene rf-scene" viewBox="0 0 240 110" aria-hidden="true" focusable="false">
+        <defs>
+            <linearGradient id="rfStripe" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0" stop-color="#7c3aed"/>
+                <stop offset="0.55" stop-color="#ec4899"/>
+                <stop offset="1" stop-color="#fdba74"/>
+            </linearGradient>
+            <pattern id="rfSafety" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                <rect width="8" height="8" fill="#f59e0b"/>
+                <rect width="4" height="8" fill="#1e1b2e"/>
+            </pattern>
+            <clipPath id="rfDockClip">
+                <rect x="104" y="0" width="136" height="110"/>
+            </clipPath>
+        </defs>
+
+        <!-- Chão e doca de recebimento (fixos) -->
+        <line class="rf-ground" x1="0" y1="100.5" x2="240" y2="100.5"/>
+        <rect class="rf-dock" x="106" y="86" width="66" height="14"/>
+        <rect class="rf-dock-lip" x="106" y="84" width="66" height="3"/>
+        <rect x="110" y="93" width="62" height="3" fill="url(#rfSafety)"/>
+        <rect class="rf-dock-bumper" x="105" y="88" width="4" height="8" rx="1"/>
+
+        <g class="rf-actors">
+            <!-- Caixa descarregada: sai pela traseira do baú até a doca -->
+            <g clip-path="url(#rfDockClip)">
+                <g class="rf-box">
+                    <rect class="rf-box-body" x="120" y="64" width="26" height="20" rx="1.5"/>
+                    <rect class="rf-box-tape" x="131" y="64" width="4" height="8"/>
+                    <rect class="rf-box-label" x="124" y="74" width="9" height="6" rx="0.8"/>
+                    <path class="rf-box-label-lines" d="M125.5 76.2h6M125.5 78.2h4"/>
+                </g>
+            </g>
+
+            <!-- Caminhão do fornecedor -->
+            <g class="rf-truck">
+                <ellipse class="rf-truck-shadow" cx="56" cy="101" rx="50" ry="2.6"/>
+                <rect class="rf-chassis" x="10" y="85" width="96" height="6" rx="2"/>
+                <rect class="rf-cargo-inside" x="100" y="46" width="4" height="40"/>
+                <rect class="rf-cargo" x="40" y="44" width="62" height="44" rx="3"/>
+                <path class="rf-cargo-ribs" d="M56 47v22M72 47v22M88 47v22"/>
+                <rect x="40" y="72" width="62" height="6" fill="url(#rfStripe)"/>
+                <rect class="rf-door" x="100" y="46" width="4" height="40" rx="1"/>
+                <path class="rf-cab" d="M40 88V56H25q-5 0-8 4l-6 10q-1 2-1 4v14z"/>
+                <path class="rf-window" d="M37 60H26q-2 0-3.5 2l-6 9H37z"/>
+                <rect class="rf-handle" x="30" y="76" width="5" height="1.6" rx="0.8"/>
+                <rect class="rf-headlight" x="10" y="78" width="3" height="4" rx="1"/>
+                <g class="rf-wheel">
+                    <circle class="rf-tire" cx="26" cy="92" r="8"/>
+                    <circle class="rf-rim" cx="26" cy="92" r="4"/>
+                    <path class="rf-spoke" d="M26 88.4v7.2M22.4 92h7.2"/>
+                </g>
+                <g class="rf-wheel">
+                    <circle class="rf-tire" cx="86" cy="92" r="8"/>
+                    <circle class="rf-rim" cx="86" cy="92" r="4"/>
+                    <path class="rf-spoke" d="M86 88.4v7.2M82.4 92h7.2"/>
+                </g>
+            </g>
+
+            <!-- Nota fiscal: conferida item a item a cada volume -->
+            <g class="rf-nf">
+                <path class="rf-nf-paper" d="M182 18h38l10 10v62q0 2-2 2h-44q-2 0-2-2z"/>
+                <path class="rf-nf-fold" d="M220 18v8q0 2 2 2h8z"/>
+                <text class="rf-nf-title" x="187" y="31">NF-e</text>
+                <rect class="rf-nf-rule" x="187" y="35" width="36" height="1.5"/>
+
+                <rect class="rf-nf-row" x="187" y="43" width="24" height="3" rx="1.5"/>
+                <rect class="rf-nf-row" x="187" y="52" width="20" height="3" rx="1.5"/>
+                <rect class="rf-nf-row" x="187" y="61" width="24" height="3" rx="1.5"/>
+
+                <path class="rf-nf-barcode" d="M187.5 72v12M190 72v12M193 72v12M195 72v12M198.5 72v12M200.5 72v12M203.5 72v12M206.5 72v12M208.5 72v12"/>
+
+                <!-- Marcas da conferência (somem juntas no fim do ciclo) -->
+                <g class="rf-nf-marks">
+                    <path class="rf-nf-check rf-nf-check-1" pathLength="1" d="M214.5 44.5l2.6 2.6l5-5.2"/>
+                    <path class="rf-nf-check rf-nf-check-2" pathLength="1" d="M214.5 53.5l2.6 2.6l5-5.2"/>
+                    <path class="rf-nf-check rf-nf-check-3" pathLength="1" d="M214.5 62.5l2.6 2.6l5-5.2"/>
+
+                    <g class="rf-stamp">
+                        <circle class="rf-stamp-circle" cx="220" cy="80" r="8.5"/>
+                        <path class="rf-stamp-check" d="M216 80.2l2.8 2.8l5.2-5.5"/>
+                    </g>
+                </g>
+            </g>
+        </g>
+    </svg>
+
+    <div class="loading-stage-caption" aria-hidden="true">RECEBENDO MATERIAL</div>
+</div>

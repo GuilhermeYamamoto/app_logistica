@@ -1,0 +1,74 @@
+{# Loading da Separação (CSS em css/loading/separacao.css,
+   base comum em css/loading/stage.css).
+   Conta o processo da etapa: o separador tira o material da prateleira
+   e coloca na embalagem que está na balança; o peso sobe a cada item,
+   é conferido, a embalagem é fechada e sai para a próxima. #}
+<div class="loading-stage loading-sp" role="status" aria-label="Carregando separação">
+    <svg class="loading-stage-scene sp-scene" viewBox="0 0 240 110" aria-hidden="true" focusable="false">
+        <defs>
+            <clipPath id="spDisplayClip">
+                <rect x="196" y="45" width="30" height="16"/>
+            </clipPath>
+        </defs>
+
+        <!-- Chão, prateleira e balança (fixos) -->
+        <line class="sp-ground" x1="0" y1="100.5" x2="240" y2="100.5"/>
+        <rect class="sp-shelf-post" x="10" y="16" width="3" height="84" rx="1"/>
+        <rect class="sp-shelf-post" x="67" y="16" width="3" height="84" rx="1"/>
+        <rect class="sp-shelf-board" x="10" y="40" width="60" height="3" rx="1"/>
+        <rect class="sp-shelf-board" x="10" y="70" width="60" height="3" rx="1"/>
+        <rect class="sp-bin sp-bin-1" x="18" y="56" width="20" height="14" rx="1.5"/>
+        <rect class="sp-bin sp-bin-2" x="42" y="58" width="20" height="12" rx="1.5"/>
+
+        <rect class="sp-scale-base" x="136" y="88" width="58" height="12" rx="2"/>
+        <rect class="sp-scale-pole" x="213" y="62" width="4" height="38"/>
+        <rect class="sp-display" x="194" y="44" width="42" height="18" rx="3"/>
+        <text class="sp-display-unit" x="228" y="57">kg</text>
+
+        <g class="sp-actors">
+            <!-- Material na prateleira (vai para a embalagem) -->
+            <g class="sp-bolt sp-bolt-1">
+                <rect class="sp-bolt-head" x="18" y="26" width="8" height="3" rx="0.8"/>
+                <rect class="sp-bolt-shaft" x="20.5" y="29" width="3" height="11"/>
+            </g>
+            <g class="sp-bolt sp-bolt-2">
+                <rect class="sp-bolt-head" x="34" y="26" width="8" height="3" rx="0.8"/>
+                <rect class="sp-bolt-shaft" x="36.5" y="29" width="3" height="11"/>
+            </g>
+            <g class="sp-bolt sp-bolt-3">
+                <rect class="sp-bolt-head" x="50" y="26" width="8" height="3" rx="0.8"/>
+                <rect class="sp-bolt-shaft" x="52.5" y="29" width="3" height="11"/>
+            </g>
+
+            <!-- Prato da balança com a embalagem (afunda a cada item) -->
+            <g class="sp-weigh">
+                <rect class="sp-scale-plate" x="132" y="84" width="66" height="4" rx="1"/>
+                <g class="sp-box">
+                    <rect class="sp-box-body" x="143" y="62" width="44" height="22" rx="1.5"/>
+                    <rect class="sp-box-label" x="149" y="70" width="12" height="8" rx="0.8"/>
+                    <rect class="sp-flap sp-flap-left" x="143" y="59.5" width="22" height="3" rx="0.8"/>
+                    <rect class="sp-flap sp-flap-right" x="165" y="59.5" width="22" height="3" rx="0.8"/>
+                    <rect class="sp-tape" x="162" y="59.5" width="6" height="9"/>
+                </g>
+            </g>
+
+            <!-- Visor: o peso sobe a cada item -->
+            <g clip-path="url(#spDisplayClip)">
+                <g class="sp-display-values">
+                    <text class="sp-display-value" x="225" y="57">0,00</text>
+                    <text class="sp-display-value" x="225" y="71">4,15</text>
+                    <text class="sp-display-value" x="225" y="85">8,30</text>
+                    <text class="sp-display-value" x="225" y="99">12,45</text>
+                </g>
+            </g>
+
+            <!-- Peso conferido -->
+            <g class="sp-ok">
+                <circle class="sp-ok-circle" cx="235" cy="43" r="6.5"/>
+                <path class="sp-ok-check" d="M232 43.2l2 2l3.8-4"/>
+            </g>
+        </g>
+    </svg>
+
+    <div class="loading-stage-caption" aria-hidden="true">SEPARANDO MATERIAL</div>
+</div>

@@ -1,0 +1,272 @@
+/* =========================================================
+   LOADING — ESTOCAGEM
+   Marcação em templates/loading/estocagem.html.
+   Base comum (legenda, cena, movimento reduzido) em stage.css.
+
+   A empilhadeira já está diante do porta-palete com o material no
+   garfo no primeiro quadro, e o endereço livre já está piscando.
+
+   Ciclo (--st-cycle), emendado sem piscar:
+     0–14%   garfo ergue o material até o nível do endereço
+     14–26%  empilhadeira avança e coloca o material na posição
+     26–31%  garfo desce e o material fica apoiado na longarina
+     31–38%  endereço fica verde (✓)
+     31–56%  empilhadeira recua, baixa o garfo e sai pela esquerda
+     46–56%  endereço é liberado para o próximo material
+     60–80%  empilhadeira volta com o próximo material
+
+   Empilhadeira, garfo e caixa usam os mesmos pontos de tempo e a mesma
+   curva, por isso a caixa acompanha o garfo sem fazer parte dele.
+
+   Os estilos-base mostram o estado final (material estocado),
+   que é o que aparece quando o usuário prefere menos movimento.
+========================================================= */
+
+.loading-st {
+    --st-cycle: 2.8s;
+}
+
+/* a empilhadeira sai e volta pela borda esquerda da cena */
+.st-scene {
+    overflow: hidden;
+}
+
+/* ---------- Chão e porta-palete ---------- */
+
+.st-ground {
+    stroke: rgba(255, 255, 255, 0.28);
+    stroke-width: 1;
+}
+
+.st-rack-post {
+    fill: #f97316;
+}
+
+.st-rack-beam {
+    fill: #7a7199;
+}
+
+.st-stock {
+    fill: #c99260;
+    stroke: #8a5a2e;
+    stroke-width: 1.2;
+    opacity: 0.85;
+}
+
+.st-stock-tape {
+    fill: none;
+    stroke: #f4e2bb;
+    stroke-width: 3;
+    opacity: 0.85;
+}
+
+.st-tag {
+    fill: #c4b5fd;
+}
+
+/* ---------- Endereço de destino ---------- */
+
+.st-target {
+    fill: rgba(253, 186, 116, 0.12);
+    stroke: #fdba74;
+    stroke-width: 1.4;
+    stroke-dasharray: 4 3;
+    opacity: 0;
+    animation: st-target-blink var(--st-cycle) linear infinite;
+}
+
+.st-tag-target {
+    fill: #10b981;
+    animation: st-tag-stored var(--st-cycle) linear infinite;
+}
+
+/* ---------- Material ---------- */
+
+.st-box {
+    transform: translate(8px, -24px);
+    animation: st-box-move var(--st-cycle) ease-in-out infinite;
+}
+
+.st-box-body {
+    fill: #e2ad72;
+    stroke: #9a6432;
+    stroke-width: 1.5;
+}
+
+.st-box-tape {
+    fill: #f4e2bb;
+}
+
+.st-box-label {
+    fill: rgba(255, 255, 255, 0.9);
+}
+
+/* ---------- Empilhadeira ---------- */
+
+.st-forklift {
+    transform: translateX(-40px);
+    animation: st-forklift-move var(--st-cycle) ease-in-out infinite;
+}
+
+.st-carriage {
+    animation: st-carriage-lift var(--st-cycle) ease-in-out infinite;
+}
+
+.st-fork {
+    fill: #2a2540;
+}
+
+.st-mast {
+    fill: #4b4466;
+}
+
+.st-guard {
+    fill: none;
+    stroke: #4b4466;
+    stroke-width: 3;
+    stroke-linejoin: round;
+}
+
+.st-roof {
+    fill: #4b4466;
+}
+
+.st-driver-head {
+    fill: #f5d0a9;
+}
+
+.st-driver-body {
+    fill: #ec4899;
+}
+
+.st-body {
+    fill: #7c3aed;
+}
+
+.st-body-stripe {
+    fill: #fdba74;
+}
+
+.st-tire {
+    fill: #1e1b2e;
+}
+
+.st-rim {
+    fill: #6b6780;
+}
+
+/* ---------- Endereço ocupado ---------- */
+
+.st-done {
+    transform-origin: 50% 50%;
+    animation: st-done var(--st-cycle) infinite;
+}
+
+.st-done-circle {
+    fill: #10b981;
+    stroke: #ffffff;
+    stroke-width: 1.6;
+}
+
+.st-done-check {
+    fill: none;
+    stroke: #ffffff;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* ---------- Keyframes ---------- */
+
+@keyframes st-target-blink {
+    0% { opacity: 1; }
+    7% { opacity: 0.35; }
+    14% { opacity: 1; }
+    20% { opacity: 0.35; }
+    26% { opacity: 1; }
+    30%, 56% { opacity: 0; }
+    60% { opacity: 1; }
+    68% { opacity: 0.35; }
+    76% { opacity: 1; }
+    84% { opacity: 0.35; }
+    92%, 100% { opacity: 1; }
+}
+
+@keyframes st-tag-stored {
+    0%, 30% { fill: #fdba74; }
+    32%, 54% { fill: #10b981; }
+    58%, 100% { fill: #fdba74; }
+}
+
+@keyframes st-forklift-move {
+    0%, 14% { transform: translateX(-30px); }
+    26%, 31% { transform: translateX(8px); }
+    44% {
+        transform: translateX(-40px);
+        animation-timing-function: ease-in;
+    }
+    56%, 60% {
+        transform: translateX(-170px);
+        animation-timing-function: ease-out;
+    }
+    80%, 100% { transform: translateX(-30px); }
+}
+
+@keyframes st-carriage-lift {
+    0% { transform: translateY(0); }
+    14%, 26% { transform: translateY(-26px); }
+    31%, 38% { transform: translateY(-21px); }
+    46%, 100% { transform: translateY(0); }
+}
+
+@keyframes st-box-move {
+    0% {
+        opacity: 1;
+        transform: translate(-30px, 0);
+    }
+    14% { transform: translate(-30px, -26px); }
+    26% { transform: translate(8px, -26px); }
+    31%, 46% {
+        opacity: 1;
+        transform: translate(8px, -24px);
+    }
+    56% {
+        opacity: 0;
+        transform: translate(8px, -24px);
+    }
+    57% {
+        opacity: 0;
+        transform: translate(-170px, 0);
+    }
+    58% {
+        opacity: 1;
+        transform: translate(-170px, 0);
+    }
+    60% {
+        transform: translate(-170px, 0);
+        animation-timing-function: ease-out;
+    }
+    80%, 100% {
+        opacity: 1;
+        transform: translate(-30px, 0);
+    }
+}
+
+@keyframes st-done {
+    0%, 31% {
+        opacity: 0;
+        transform: scale(0);
+    }
+    35% {
+        opacity: 1;
+        transform: scale(1.25);
+    }
+    38%, 50% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    54%, 100% {
+        opacity: 0;
+        transform: scale(0);
+    }
+}

@@ -1,0 +1,67 @@
+{# Loading da Estocagem (CSS em css/loading/estocagem.css,
+   base comum em css/loading/stage.css).
+   Conta o processo da etapa: o endereço livre do porta-palete é
+   localizado, a empilhadeira leva o material, ergue, coloca na posição
+   e o endereço passa a constar como ocupado (estocado). #}
+<div class="loading-stage loading-st" role="status" aria-label="Carregando estocagem">
+    <svg class="loading-stage-scene st-scene" viewBox="0 0 240 110" aria-hidden="true" focusable="false">
+        <!-- Chão e porta-palete com o estoque atual (fixos) -->
+        <line class="st-ground" x1="0" y1="100.5" x2="240" y2="100.5"/>
+
+        <rect class="st-stock" x="139" y="20" width="30" height="20" rx="1.5"/>
+        <rect class="st-stock" x="189" y="50" width="30" height="20" rx="1.5"/>
+        <rect class="st-stock" x="139" y="80" width="30" height="20" rx="1.5"/>
+        <rect class="st-stock" x="189" y="80" width="30" height="20" rx="1.5"/>
+        <path class="st-stock-tape" d="M152 20v6M202 50v6M152 80v6M202 80v6"/>
+
+        <rect class="st-rack-post" x="130" y="10" width="3" height="90"/>
+        <rect class="st-rack-post" x="179.5" y="10" width="3" height="90"/>
+        <rect class="st-rack-post" x="229" y="10" width="3" height="90"/>
+        <rect class="st-rack-beam" x="130" y="40" width="102" height="3"/>
+        <rect class="st-rack-beam" x="130" y="70" width="102" height="3"/>
+
+        <rect class="st-tag" x="148" y="40" width="14" height="3.5" rx="1"/>
+        <rect class="st-tag" x="198" y="40" width="14" height="3.5" rx="1"/>
+        <rect class="st-tag" x="198" y="70" width="14" height="3.5" rx="1"/>
+
+        <g class="st-actors">
+            <!-- Endereço livre a ser ocupado -->
+            <rect class="st-target" x="135.5" y="45.5" width="42" height="23" rx="2"/>
+            <rect class="st-tag st-tag-target" x="148" y="70" width="14" height="3.5" rx="1"/>
+
+            <!-- Material sendo estocado -->
+            <g class="st-box">
+                <rect class="st-box-body" x="128" y="74" width="26" height="20" rx="1.5"/>
+                <rect class="st-box-tape" x="139" y="74" width="4" height="6"/>
+                <rect class="st-box-label" x="131" y="84" width="8" height="6" rx="0.8"/>
+            </g>
+
+            <!-- Empilhadeira -->
+            <g class="st-forklift">
+                <g class="st-carriage">
+                    <rect class="st-fork" x="118" y="80" width="3" height="16"/>
+                    <rect class="st-fork" x="118" y="94" width="40" height="2.5" rx="0.8"/>
+                </g>
+                <rect class="st-mast" x="113" y="34" width="4" height="62" rx="1"/>
+                <path class="st-guard" d="M77 70V47h27v23"/>
+                <rect class="st-roof" x="74" y="44" width="33" height="3" rx="1"/>
+                <circle class="st-driver-head" cx="97" cy="57" r="3.6"/>
+                <rect class="st-driver-body" x="93" y="61" width="8" height="10" rx="2"/>
+                <path class="st-body" d="M66 93V74q0-4 4-4h42v23z"/>
+                <rect class="st-body-stripe" x="66" y="80" width="46" height="3"/>
+                <circle class="st-tire" cx="78" cy="95" r="6"/>
+                <circle class="st-rim" cx="78" cy="95" r="2.5"/>
+                <circle class="st-tire" cx="104" cy="95" r="6"/>
+                <circle class="st-rim" cx="104" cy="95" r="2.5"/>
+            </g>
+
+            <!-- Endereço ocupado -->
+            <g class="st-done">
+                <circle class="st-done-circle" cx="176" cy="47" r="6.5"/>
+                <path class="st-done-check" d="M173 47.2l2 2l3.8-4"/>
+            </g>
+        </g>
+    </svg>
+
+    <div class="loading-stage-caption" aria-hidden="true">ESTOCANDO MATERIAL</div>
+</div>

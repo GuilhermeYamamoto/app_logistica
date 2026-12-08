@@ -1,0 +1,82 @@
+/* =========================================================
+   LOADING DAS ETAPAS DO INVENTÁRIO — BASE COMUM
+   Carregado por templates/stock_picking/base.html; cada etapa tem a sua
+   cena em templates/loading/<etapa>.html e css/loading/<etapa>.css.
+
+   Regras de tempo que todas as cenas seguem:
+     - ciclo curto (cerca de 2 s), para que uma requisição rápida já
+       mostre o processo inteiro pelo menos uma vez;
+     - o primeiro quadro já mostra a cena montada (nada de começar com
+       a tela vazia ou com um fade-in);
+     - o último quadro do ciclo é igual ao primeiro, então o looping
+       emenda sem piscar e sem "sumir para recomeçar";
+     - os estilos-base de cada cena mostram um quadro parado completo,
+       usado quando o usuário prefere menos movimento.
+========================================================= */
+
+.loading-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+}
+
+.loading-stage-scene {
+    display: block;
+    width: 240px;
+    height: 110px;
+    overflow: visible;
+}
+
+.loading-stage-scene * {
+    transform-box: fill-box;
+}
+
+.loading-stage-scene text {
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+}
+
+/* Legenda fixa da etapa com reticências animadas. As reticências ficam
+   numa caixa de largura fixa (revelada por recorte, sem mudar de largura)
+   e o ::before reserva a mesma largura do outro lado, para o texto
+   centralizado não tremer nem ficar deslocado. */
+.loading-stage-caption {
+    color: rgba(255, 255, 255, 0.92);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    line-height: 16px;
+    text-align: center;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+    white-space: nowrap;
+}
+
+.loading-stage-caption::before,
+.loading-stage-caption::after {
+    display: inline-block;
+    width: 1.2em;
+    vertical-align: bottom;
+    text-align: left;
+}
+
+.loading-stage-caption::before {
+    content: "";
+}
+
+.loading-stage-caption::after {
+    content: "...";
+    animation: loading-stage-dots 1.2s steps(4, jump-none) infinite;
+}
+
+@keyframes loading-stage-dots {
+    from { clip-path: inset(0 100% 0 0); }
+    to { clip-path: inset(0 0 0 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .loading-stage *,
+    .loading-stage-caption::after {
+        animation: none !important;
+    }
+}

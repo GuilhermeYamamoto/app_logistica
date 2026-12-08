@@ -7,6 +7,14 @@
         rel="stylesheet"
         href="{{ url_for('static', path='css/stock_picking/recebimento_qualidade.css') }}?v={{ static_asset_version('css/stock_picking/recebimento_qualidade.css') }}"
     >
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', path='css/loading/recebimento_qualidade.css') }}?v={{ static_asset_version('css/loading/recebimento_qualidade.css') }}"
+    >
+{% endblock %}
+
+{% block inventory_loading %}
+    {% include "loading/recebimento_qualidade.html" %}
 {% endblock %}
 
 {% block inventory_modals %}

@@ -6,6 +6,13 @@
     <link
         rel="stylesheet"
         href="{{ url_for('static', path='css/stock_picking/faturamento.css') }}?v={{ static_asset_version('css/stock_picking/faturamento.css') }}">
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', path='css/loading/faturamento.css') }}?v={{ static_asset_version('css/loading/faturamento.css') }}">
+{% endblock %}
+
+{% block inventory_loading %}
+    {% include "loading/faturamento.html" %}
 {% endblock %}
 
 

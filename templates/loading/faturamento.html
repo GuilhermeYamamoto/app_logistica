@@ -1,0 +1,69 @@
+{# Loading do Faturamento (CSS em css/loading/faturamento.css,
+   base comum em css/loading/stage.css).
+   Conta o processo da etapa: a nota fiscal de saída (DANFE) é impressa,
+   transmitida para autorização, recebe o carimbo de autorizada e é
+   anexada ao pacote, que segue para o cliente. #}
+<div class="loading-stage loading-fa" role="status" aria-label="Carregando faturamento">
+    <svg class="loading-stage-scene fa-scene" viewBox="0 0 240 110" aria-hidden="true" focusable="false">
+        <defs>
+            <clipPath id="faPrintClip">
+                <rect x="0" y="0" width="240" height="55"/>
+            </clipPath>
+        </defs>
+
+        <line class="fa-ground" x1="0" y1="100.5" x2="240" y2="100.5"/>
+
+        <!-- Pacote do cliente (recebe a nota e segue para o cliente) -->
+        <g class="fa-package">
+            <rect class="fa-pallet" x="10" y="92" width="52" height="5" rx="1"/>
+            <rect class="fa-box" x="14" y="62" width="44" height="30" rx="1.5"/>
+            <rect class="fa-box-tape" x="13" y="60" width="46" height="3.5" rx="1"/>
+            <rect class="fa-box-label" x="18" y="80" width="12" height="8" rx="0.8"/>
+        </g>
+
+        <!-- Autorização (nuvem) -->
+        <path class="fa-cloud" d="M193 38a8 8 0 0 1 1-16a11 11 0 0 1 21-3a9 9 0 0 1 13 9a7.5 7.5 0 0 1-2 10z"/>
+        <text class="fa-cloud-text" x="210" y="33">SEFAZ</text>
+
+        <!-- Impressora -->
+        <rect class="fa-stand" x="100" y="80" width="40" height="20" rx="2"/>
+        <rect class="fa-printer" x="92" y="55" width="56" height="27" rx="4"/>
+        <rect class="fa-printer-slot" x="102" y="53" width="36" height="3" rx="1.5"/>
+        <rect class="fa-printer-display" x="98" y="63" width="24" height="9" rx="1.5"/>
+        <path class="fa-printer-display-bars" d="M101 66.2h12M101 69h8"/>
+        <circle class="fa-printer-led-off" cx="140" cy="67.5" r="2.4"/>
+
+        <g class="fa-actors">
+            <circle class="fa-printer-led" cx="140" cy="67.5" r="2.4"/>
+
+            <!-- Transmissão da nota -->
+            <path class="fa-signal" d="M144 22Q168 2 192 24"/>
+            <g class="fa-cloud-ok">
+                <circle class="fa-ok-circle" cx="228" cy="18" r="6"/>
+                <path class="fa-ok-check" d="M225.2 18.2l1.9 1.9l3.6-3.8"/>
+            </g>
+
+            <!-- DANFE: impressa, autorizada e anexada ao pacote -->
+            <g class="fa-flight">
+                <g clip-path="url(#faPrintClip)">
+                    <g class="fa-paper">
+                        <rect class="fa-paper-sheet" x="105" y="10" width="30" height="45" rx="1"/>
+                        <rect class="fa-paper-header" x="105" y="10" width="30" height="8" rx="1"/>
+                        <text class="fa-paper-title" x="120" y="16">DANFE</text>
+                        <path class="fa-paper-rows" d="M108 22.5h18M108 26.5h14M108 30.5h20M108 34.5h12"/>
+                        <text class="fa-paper-total" x="108" y="41.5">R$</text>
+                        <rect class="fa-paper-total-bar" x="117" y="38.3" width="14" height="3.2" rx="1"/>
+                        <path class="fa-paper-barcode" d="M108 45v6M110 45v6M112.5 45v6M114.5 45v6M117 45v6M119.5 45v6M121.5 45v6M124 45v6M126 45v6M128.5 45v6M131 45v6"/>
+
+                        <g class="fa-stamp">
+                            <rect class="fa-stamp-box" x="106.5" y="25" width="27" height="9" rx="1.5"/>
+                            <text class="fa-stamp-text" x="120" y="31.6">AUTORIZADA</text>
+                        </g>
+                    </g>
+                </g>
+            </g>
+        </g>
+    </svg>
+
+    <div class="loading-stage-caption" aria-hidden="true">EMITINDO NOTA FISCAL</div>
+</div>
