@@ -14,11 +14,12 @@ templates = Jinja2Templates(directory=settings.TEMPLATES_DIR)
 templates.env.globals["static_asset_version"] = static_asset_version
 
 MODULES = [
-    ModuleInfo(name="Vendas", model="sale.order", description="Pedidos e cotações"),
-    ModuleInfo(name="Compras", model="purchase.order", description="Pedidos a fornecedores"),
+    # ModuleInfo(name="Vendas", model="sale.order", description="Pedidos e cotações"),
+    # ModuleInfo(name="Compras", model="purchase.order", description="Pedidos a fornecedores"),
     ModuleInfo(name="Inventário", model="stock.picking", description="Transferências e entregas", route="/inventario"),
-    ModuleInfo(name="Produtos", model="product.template", description="Catálogo de produtos"),
-    ModuleInfo(name="Contatos", model="res.partner", description="Clientes e fornecedores"),
+    ModuleInfo(name="Acompanhamento de Pedidos", model="", description="", route="/acompanhamento-pedidos"),
+    # ModuleInfo(name="Produtos", model="product.template", description="Catálogo de produtos"),
+    # ModuleInfo(name="Contatos", model="res.partner", description="Clientes e fornecedores"),
 ]
 
 
