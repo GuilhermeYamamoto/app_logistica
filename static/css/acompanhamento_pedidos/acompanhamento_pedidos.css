@@ -1,0 +1,195 @@
+/* =========================================================
+   ACOMPANHAMENTO DE PEDIDOS
+   Usa a base visual das etapas do inventário (stock_picking/base.css)
+   e acrescenta o resumo por situação de entrega e a tabela de pedidos.
+========================================================= */
+
+:root {
+    --orders-label: #3b2a6b;
+    --orders-accent: #6d28d9;
+    --orders-head-background: #f1eef9;
+    --orders-row-hover: rgba(124, 58, 237, .07);
+    --orders-late: #e11d48;
+    --orders-tomorrow: #facc15;
+    --orders-tomorrow-text: #422006;
+    --grad-yellow: linear-gradient(135deg, #fde047, #f59e0b);
+}
+
+html[data-theme="dark"] {
+    --orders-label: #e9e4ff;
+    --orders-accent: #c4b5fd;
+    --orders-head-background: #1d2b44;
+    --orders-row-hover: rgba(196, 181, 253, .10);
+    --orders-late: #f43f5e;
+}
+
+/* =========================================================
+   RESUMO (cards coloridos que também filtram a tabela)
+========================================================= */
+
+.orders-dashboard {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.orders-dashboard .dashboard-card {
+    min-height: 100px;
+}
+
+.dashboard-card.total {
+    background: var(--grad-violet);
+}
+
+.dashboard-card.late {
+    background: var(--grad-red);
+}
+
+.dashboard-card.tomorrow {
+    background: var(--grad-yellow);
+    color: var(--orders-tomorrow-text);
+}
+
+/* =========================================================
+   CABEÇALHO DA LISTA
+========================================================= */
+
+.orders-legend {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* =========================================================
+   TABELA DE PEDIDOS
+========================================================= */
+
+.orders-card {
+    padding: 10px 14px 14px;
+    border-left: 7px solid var(--purple);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow);
+}
+
+.orders-table-wrapper {
+    max-height: calc(100vh - var(--topbar-height) - 260px);
+    min-height: 220px;
+    overflow: auto;
+    border-radius: 12px;
+}
+
+.orders-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+
+.orders-table th,
+.orders-table td {
+    padding: 9px 12px;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.orders-table th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--orders-head-background);
+    color: var(--orders-label);
+    font-size: 12px;
+    font-weight: 900;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.orders-table td {
+    border-top: 1px solid var(--border);
+    color: var(--text);
+}
+
+.orders-table tbody tr {
+    transition: background-color .15s ease;
+}
+
+.orders-table tbody tr:hover {
+    background: var(--orders-row-hover);
+}
+
+/* Faixa colorida à esquerda indica a situação da entrega na própria linha. */
+.order-row.status-atrasado td:first-child {
+    box-shadow: inset 4px 0 0 var(--orders-late);
+}
+
+.order-row.status-amanha td:first-child {
+    box-shadow: inset 4px 0 0 var(--orders-tomorrow);
+}
+
+.orders-table .numeric {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.orders-table .order-name {
+    color: var(--orders-accent);
+    font-weight: 900;
+}
+
+.orders-table .order-partner {
+    max-width: 380px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 600;
+}
+
+/* =========================================================
+   DATA DE ENTREGA
+========================================================= */
+
+.delivery-badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.delivery-badge.atrasado {
+    background: var(--orders-late);
+    color: #ffffff;
+}
+
+.delivery-badge.amanha {
+    background: var(--orders-tomorrow);
+    color: var(--orders-tomorrow-text);
+}
+
+.delivery-badge.no-prazo {
+    padding-left: 0;
+    padding-right: 0;
+    color: var(--text);
+    font-weight: 600;
+}
+
+.orders-legend .delivery-badge {
+    font-size: 12px;
+}
+
+.delivery-empty {
+    color: var(--muted);
+    font-style: italic;
+}
+
+/* =========================================================
+   RESPONSIVO
+========================================================= */
+
+@media (max-width: 900px) {
+    .orders-dashboard {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .orders-legend {
+        display: none;
+    }
+}

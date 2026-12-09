@@ -1,0 +1,115 @@
+{% extends "base/base.html" %}
+
+{% block title %}Acompanhamento de Pedidos - FastAPI Odoo{% endblock %}
+
+{% block head %}
+    {# Mesmo visual das etapas do inventário (topbar, cards de resumo e widget de atendimento). #}
+    <link rel="stylesheet" href="{{ url_for('static', path='css/stock_picking/base.css') }}?v={{ static_asset_version('css/stock_picking/base.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', path='css/stock_picking/chat-widget.css') }}?v={{ static_asset_version('css/stock_picking/chat-widget.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', path='css/acompanhamento_pedidos/acompanhamento_pedidos.css') }}?v={{ static_asset_version('css/acompanhamento_pedidos/acompanhamento_pedidos.css') }}">
+{% endblock %}
+
+{% block content %}
+    {% set atrasados = orders | selectattr("delivery_status", "equalto", "atrasado") | list %}
+    {% set amanha = orders | selectattr("delivery_status", "equalto", "amanha") | list %}
+    {% set no_prazo = orders | selectattr("delivery_status", "in", ["no-prazo", "sem-data"]) | list %}
+
+    <!-- TOP BAR -->
+    <header class="topbar">
+        <div class="brand">
+            <a class="brand-icon" href="/index" aria-label="Voltar ao início"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6L8.5 12l6 6"/></svg></a>
+            <div>
+                <h1>ACOMPANHAMENTO DE PEDIDOS</h1>
+                <span>PEDIDOS DE VENDA NO INVENTÁRIO</span>
+            </div>
+        </div>
+        <div class="topbar-actions" data-theme-toggle-container></div>
+    </header>
+
+    <!-- RESUMO: cada card filtra a tabela pela situação da entrega -->
+    <section class="dashboard orders-dashboard" aria-label="Resumo dos pedidos">
+        <button class="dashboard-card total active" data-filter="todos" type="button">
+            <span class="dashboard-label">TOTAL</span>
+            <strong>{{ orders | length }}</strong>
+        </button>
+        <button class="dashboard-card late" data-filter="atrasado" type="button">
+            <span class="dashboard-label">HOJE / ATRASADOS</span>
+            <strong>{{ atrasados | length }}</strong>
+        </button>
+        <button class="dashboard-card tomorrow" data-filter="amanha" type="button">
+            <span class="dashboard-label">AMANHÃ</span>
+            <strong>{{ amanha | length }}</strong>
+        </button>
+        <button class="dashboard-card completed" data-filter="no-prazo" type="button">
+            <span class="dashboard-label">NO PRAZO</span>
+            <strong>{{ no_prazo | length }}</strong>
+        </button>
+    </section>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content">
+        <div class="content-header">
+            <div>
+                <h2 id="currentSection">TODOS OS PEDIDOS</h2>
+                <span id="resultCount">{{ orders | length }} {{ "pedido" if orders | length == 1 else "pedidos" }}</span>
+            </div>
+            <div class="orders-legend" aria-hidden="true">
+                <span class="delivery-badge atrasado">Hoje / atrasado</span>
+                <span class="delivery-badge amanha">Amanhã</span>
+            </div>
+        </div>
+
+        <section class="orders-card" aria-label="Pedidos de venda no inventário">
+            <div class="orders-table-wrapper">
+                <table class="orders-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Nr. Pedido</th>
+                            <th scope="col">Emissão</th>
+                            <th scope="col">Entrega</th>
+                            <th scope="col">Cliente</th>
+                            <th scope="col" class="numeric">Peso (kg)</th>
+                            <th scope="col" class="numeric">Itens</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ordersTableBody">
+                        {% for order in orders %}
+                            <tr
+                                class="order-row status-{{ order.delivery_status }}"
+                                data-order-id="{{ order.id }}"
+                                data-status="{{ 'no-prazo' if order.delivery_status == 'sem-data' else order.delivery_status }}"
+                            >
+                                <td class="order-name">{{ order.name }}</td>
+                                <td>{{ order.date_order }}</td>
+                                <td>
+                                    {% if order.data_entrega %}
+                                        <span class="delivery-badge {{ order.delivery_status }}">{{ order.data_entrega }}</span>
+                                    {% else %}
+                                        <span class="delivery-empty">Sem data</span>
+                                    {% endif %}
+                                </td>
+                                <td class="order-partner" title="{{ order.partner }}">{{ order.partner }}</td>
+                                <td class="numeric">{{ order.peso | numero_br(3) }}</td>
+                                <td class="numeric">{{ order.quantidade | numero_br(0) }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div id="emptyState" class="empty-state{% if orders %} hidden{% endif %}">
+                <div class="empty-icon"><svg class="ui-icon empty-icon-svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16 9.5"/></svg></div>
+                <h3>NENHUM PEDIDO ENCONTRADO</h3>
+                <p>Não existem pedidos nesta categoria.</p>
+            </div>
+        </section>
+    </main>
+
+    {% include "base/help_widget.html" %}
+{% endblock %}
+
+{% block scripts %}
+    <script src="{{ url_for('static', path='js/acompanhamento_pedidos/acompanhamento_pedidos.js') }}?v={{ static_asset_version('js/acompanhamento_pedidos/acompanhamento_pedidos.js') }}"></script>
+    <script src="{{ url_for('static', path='js/stock_picking/chat-faq.js') }}?v={{ static_asset_version('js/stock_picking/chat-faq.js') }}"></script>
+    <script src="{{ url_for('static', path='js/stock_picking/chat-widget.js') }}?v={{ static_asset_version('js/stock_picking/chat-widget.js') }}"></script>
+{% endblock %}
