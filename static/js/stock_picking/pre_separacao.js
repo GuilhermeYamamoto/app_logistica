@@ -45,6 +45,121 @@
         return DEFAULT_RESPONSIBLES.has(normalizedName);
     }
 
+    // *********************************
+    // *** DATA DE ENTREGA DO PV *******
+    // *********************************
+
+    // O Odoo devolve datetimes em UTC no formato "YYYY-MM-DD HH:MM:SS".
+    function parseOdooDatetime(value) {
+        if (!value) {
+            return null;
+        }
+
+        const text = String(value).trim().replace(" ", "T");
+        const hasTimezone = /([zZ]|[+-]\d{2}:?\d{2})$/.test(text);
+        const date = new Date(hasTimezone ? text : `${text}Z`);
+
+        return Number.isNaN(date.getTime()) ? null : date;
+    }
+
+    function formatDeliveryDate(date) {
+        return new Intl.DateTimeFormat("pt-BR").format(date);
+    }
+
+    // Diferença em dias de calendário (fuso local) entre a data e hoje.
+    function getDaysUntil(date) {
+        const today = new Date();
+        const startOfToday = new Date(
+            today.getFullYear(),
+            today.getMonth(),
+            today.getDate(),
+        );
+        const startOfDate = new Date(
+            date.getFullYear(),
+            date.getMonth(),
+            date.getDate(),
+        );
+
+        return Math.round(
+            (startOfDate - startOfToday) / 86400000,
+        );
+    }
+
+    // late: entrega hoje ou em dias anteriores (vermelho)
+    // at-risk: entrega amanhã (amarelo)
+    function getDeliveryStatus(date) {
+        if (!date) {
+            return null;
+        }
+
+        const days = getDaysUntil(date);
+
+        if (days <= 0) {
+            return {
+                key: "late",
+                label: "ATRASADO",
+            };
+        }
+
+        if (days === 1) {
+            return {
+                key: "at-risk",
+                label: "SUJEITO A ATRASO",
+            };
+        }
+
+        return null;
+    }
+
+    // Data de entrega do PV: a mais próxima entre os pickings
+    // ainda não validados (ou entre todos, se todos já foram validados).
+    function getPVDeliveryDate(group) {
+        const pickings = group?.pickings || [];
+        const pending = pickings.filter((record) => !record?.validated);
+        const source = pending.length ? pending : pickings;
+
+        return source
+            .map((record) => parseOdooDatetime(record?.scheduledDate))
+            .filter(Boolean)
+            .sort((a, b) => a - b)[0] || null;
+    }
+
+    function createPVDeliveryInfo(group) {
+        const deliveryDate = getPVDeliveryDate(group);
+        const status = getDeliveryStatus(deliveryDate);
+
+        const wrapper = createElement("div", "pv-delivery");
+
+        const label = createElement(
+            "span",
+            "pv-delivery-label",
+            "Entrega:",
+        );
+
+        const value = createElement(
+            "span",
+            "pv-delivery-value",
+            deliveryDate
+                ? formatDeliveryDate(deliveryDate)
+                : "Não definida",
+        );
+
+        wrapper.append(label, value);
+
+        if (status) {
+            wrapper.classList.add(`pv-delivery--${status.key}`);
+            wrapper.append(
+                createElement(
+                    "span",
+                    "pv-delivery-badge",
+                    status.label,
+                ),
+            );
+        }
+
+        return { element: wrapper, status };
+    }
+
     function closeAllSelectors(except = null) {
         document
             .querySelectorAll(".responsible-selector.is-open")
@@ -1589,6 +1704,16 @@
                 );
 
                 left.appendChild(pvTitle);
+
+                // Data de entrega + sinalização de atraso
+                const deliveryInfo = createPVDeliveryInfo(group);
+                left.appendChild(deliveryInfo.element);
+
+                if (deliveryInfo.status) {
+                    pvCard.classList.add(
+                        `pv-card--${deliveryInfo.status.key}`,
+                    );
+                }
 
                 const right = document.createElement('div');
                 right.className = 'pv-header-right';
