@@ -232,6 +232,82 @@
     font-weight: 900;
 }
 
+/* ============================================
+   DATA DE ENTREGA DO PV
+   ============================================ */
+
+.pv-header-left {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    min-width: 0;
+}
+
+.pv-delivery {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--muted, var(--text));
+}
+
+.pv-delivery-label {
+    font-weight: 700;
+}
+
+.pv-delivery-value {
+    font-weight: 800;
+    color: var(--text);
+}
+
+.pv-delivery-badge {
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: .02em;
+    line-height: 1.4;
+    color: #fff;
+}
+
+/* Sujeito a atraso: entrega amanhã (amarelo) */
+.pv-delivery--at-risk .pv-delivery-value {
+    color: var(--yellow);
+}
+
+.pv-delivery--at-risk .pv-delivery-badge {
+    background: var(--yellow);
+    color: #1f2937;
+}
+
+.pv-card.pv-card--at-risk,
+.pv-card.pv-card--at-risk.pv-focus-open {
+    border-color: var(--yellow);
+}
+
+.pv-card.pv-card--at-risk .pv-toggle {
+    border-color: var(--yellow);
+}
+
+/* Atrasado: entrega hoje ou em dias anteriores (vermelho) */
+.pv-delivery--late .pv-delivery-value {
+    color: var(--red);
+}
+
+.pv-delivery--late .pv-delivery-badge {
+    background: var(--red);
+}
+
+.pv-card.pv-card--late,
+.pv-card.pv-card--late.pv-focus-open {
+    border-color: var(--red);
+}
+
+.pv-card.pv-card--late .pv-toggle {
+    border-color: var(--red);
+}
+
 .pv-header-right {
     display: flex;
     align-items: center;
