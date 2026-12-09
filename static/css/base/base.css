@@ -287,6 +287,20 @@ body {
     cursor: wait;
 }
 
+/* Loading padrão (fora do inventário): bola girando. */
+.loading-ring {
+    width: 58px;
+    height: 58px;
+    border: 6px solid rgba(255, 255, 255, 0.35);
+    border-top-color: white;
+    border-radius: 50%;
+    animation: app-loading-spin 0.75s linear infinite;
+}
+
+@keyframes app-loading-spin {
+    to { transform: rotate(360deg); }
+}
+
 /* Loading logístico: três caixas em carrossel.
    A caixa do centro é montada (abas fecham e a fita é aplicada), depois todas
    andam uma posição para a direita; a da direita passa por trás da central

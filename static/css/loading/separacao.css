@@ -1,0 +1,347 @@
+/* =========================================================
+   LOADING — SEPARAÇÃO
+   Marcação em templates/loading/separacao.html.
+   Base comum (legenda, cena, movimento reduzido) em stage.css.
+
+   O primeiro quadro já mostra a prateleira com o material e a embalagem
+   aberta na balança; o primeiro item sai logo em seguida.
+
+   Ciclo (--sp-cycle), emendado sem piscar:
+     2–32%   três itens saem da prateleira e caem na embalagem;
+             a cada item o prato afunda e o visor soma o peso
+     34–42%  visor pisca enquanto o peso estabiliza
+     44–55%  embalagem é fechada e o peso é conferido (✓)
+     74–84%  embalagem pronta sai da balança e o visor volta à tara
+     85–94%  nova embalagem aberta e a prateleira é reabastecida
+
+   Os estilos-base mostram o estado final (material separado e pesado),
+   que é o que aparece quando o usuário prefere menos movimento.
+========================================================= */
+
+.loading-sp {
+    --sp-cycle: 2.6s;
+}
+
+/* ---------- Chão e prateleira ---------- */
+
+.sp-ground {
+    stroke: rgba(255, 255, 255, 0.28);
+    stroke-width: 1;
+}
+
+.sp-shelf-post {
+    fill: #4b4466;
+}
+
+.sp-shelf-board {
+    fill: #7a7199;
+}
+
+.sp-bin-1 {
+    fill: #7c3aed;
+}
+
+.sp-bin-2 {
+    fill: #a78bfa;
+}
+
+/* ---------- Material ---------- */
+
+.sp-bolt-head,
+.sp-bolt-shaft {
+    fill: #cbd5e1;
+    stroke: #64748b;
+    stroke-width: 0.8;
+}
+
+.sp-bolt {
+    transform-origin: 50% 50%;
+}
+
+/* Destino de todos: dentro da embalagem, em (165, 73) */
+.sp-bolt-1 {
+    transform: translate(143px, 40px) rotate(180deg);
+    animation: sp-bolt-1 var(--sp-cycle) infinite;
+}
+
+.sp-bolt-2 {
+    transform: translate(127px, 40px) rotate(180deg);
+    animation: sp-bolt-2 var(--sp-cycle) infinite;
+}
+
+.sp-bolt-3 {
+    transform: translate(111px, 40px) rotate(180deg);
+    animation: sp-bolt-3 var(--sp-cycle) infinite;
+}
+
+/* ---------- Balança e embalagem ---------- */
+
+.sp-scale-base {
+    fill: #4b4466;
+}
+
+.sp-scale-pole {
+    fill: #4b4466;
+}
+
+.sp-scale-plate {
+    fill: #cbd5e1;
+}
+
+.sp-weigh {
+    animation: sp-weigh-dip var(--sp-cycle) infinite;
+}
+
+.sp-box {
+    animation: sp-box var(--sp-cycle) infinite;
+}
+
+.sp-box-body {
+    fill: #e2ad72;
+    stroke: #9a6432;
+    stroke-width: 1.5;
+}
+
+.sp-box-label {
+    fill: rgba(255, 255, 255, 0.9);
+}
+
+.sp-flap {
+    fill: #c4854a;
+    stroke: #9a6432;
+    stroke-width: 1;
+}
+
+.sp-flap-left {
+    transform-origin: 0 100%;
+    transform: rotate(0deg);
+    animation: sp-flap-left var(--sp-cycle) ease-in-out infinite;
+}
+
+.sp-flap-right {
+    transform-origin: 100% 100%;
+    transform: rotate(0deg);
+    animation: sp-flap-right var(--sp-cycle) ease-in-out infinite;
+}
+
+.sp-tape {
+    fill: #f4e2bb;
+    transform-origin: 50% 0;
+    animation: sp-tape var(--sp-cycle) ease-out infinite;
+}
+
+/* ---------- Visor ---------- */
+
+.sp-display {
+    fill: #1e1b2e;
+    stroke: #7a7199;
+    stroke-width: 1.2;
+}
+
+.sp-display-value {
+    fill: #34d399;
+    font-family: "Consolas", "Courier New", ui-monospace, monospace;
+    font-size: 9px;
+    font-weight: 700;
+    text-anchor: end;
+}
+
+.sp-display-unit {
+    fill: rgba(52, 211, 153, 0.7);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+    font-size: 6px;
+    font-weight: 700;
+}
+
+.sp-display-values {
+    transform: translateY(-42px);
+    animation: sp-display-count var(--sp-cycle) infinite;
+}
+
+.sp-ok {
+    transform-origin: 50% 50%;
+    animation: sp-ok var(--sp-cycle) infinite;
+}
+
+.sp-ok-circle {
+    fill: #10b981;
+    stroke: #ffffff;
+    stroke-width: 1.6;
+}
+
+.sp-ok-check {
+    fill: none;
+    stroke: #ffffff;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* ---------- Keyframes ---------- */
+
+/* Cada item sobe em arco a partir da prateleira e cai na embalagem.
+   Dentro dela fica escondido atrás da caixa; no fim do ciclo some e
+   reaparece na prateleira (reabastecida). */
+@keyframes sp-bolt-1 {
+    0%, 2% {
+        opacity: 1;
+        transform: translate(0, 0) rotate(0deg);
+        animation-timing-function: ease-out;
+    }
+    7% {
+        transform: translate(72px, -26px) rotate(150deg);
+        animation-timing-function: ease-in;
+    }
+    12%, 74% {
+        opacity: 1;
+        transform: translate(143px, 40px) rotate(180deg);
+    }
+    75%, 85% {
+        opacity: 0;
+        transform: translate(143px, 40px) rotate(180deg);
+    }
+    86% {
+        opacity: 0;
+        transform: translate(0, 0) rotate(0deg);
+    }
+    94%, 100% {
+        opacity: 1;
+        transform: translate(0, 0) rotate(0deg);
+    }
+}
+
+@keyframes sp-bolt-2 {
+    0%, 12% {
+        opacity: 1;
+        transform: translate(0, 0) rotate(0deg);
+        animation-timing-function: ease-out;
+    }
+    17% {
+        transform: translate(64px, -26px) rotate(150deg);
+        animation-timing-function: ease-in;
+    }
+    22%, 74% {
+        opacity: 1;
+        transform: translate(127px, 40px) rotate(180deg);
+    }
+    75%, 85% {
+        opacity: 0;
+        transform: translate(127px, 40px) rotate(180deg);
+    }
+    86% {
+        opacity: 0;
+        transform: translate(0, 0) rotate(0deg);
+    }
+    94%, 100% {
+        opacity: 1;
+        transform: translate(0, 0) rotate(0deg);
+    }
+}
+
+@keyframes sp-bolt-3 {
+    0%, 22% {
+        opacity: 1;
+        transform: translate(0, 0) rotate(0deg);
+        animation-timing-function: ease-out;
+    }
+    27% {
+        transform: translate(56px, -26px) rotate(150deg);
+        animation-timing-function: ease-in;
+    }
+    32%, 74% {
+        opacity: 1;
+        transform: translate(111px, 40px) rotate(180deg);
+    }
+    75%, 85% {
+        opacity: 0;
+        transform: translate(111px, 40px) rotate(180deg);
+    }
+    86% {
+        opacity: 0;
+        transform: translate(0, 0) rotate(0deg);
+    }
+    94%, 100% {
+        opacity: 1;
+        transform: translate(0, 0) rotate(0deg);
+    }
+}
+
+@keyframes sp-weigh-dip {
+    0%, 12% { transform: translateY(0); }
+    13% { transform: translateY(1.8px); }
+    15%, 22% { transform: translateY(0); }
+    23% { transform: translateY(1.8px); }
+    25%, 32% { transform: translateY(0); }
+    33% { transform: translateY(1.8px); }
+    35%, 100% { transform: translateY(0); }
+}
+
+/* Valores empilhados a cada 14px: 0,00 → 4,15 → 8,30 → 12,45 */
+@keyframes sp-display-count {
+    0%, 12% { transform: translateY(0); }
+    14.5%, 22% { transform: translateY(-14px); }
+    24.5%, 32% { transform: translateY(-28px); }
+    34.5% { transform: translateY(-42px); opacity: 1; }
+    38% { transform: translateY(-42px); opacity: 0.25; }
+    42%, 84% { transform: translateY(-42px); opacity: 1; }
+    84.5%, 100% { transform: translateY(0); opacity: 1; }
+}
+
+/* Embalagem pronta sai pela direita; a nova desce já aberta */
+@keyframes sp-box {
+    0%, 74% {
+        opacity: 1;
+        transform: translate(0, 0);
+        animation-timing-function: ease-in;
+    }
+    84% {
+        opacity: 0;
+        transform: translate(20px, 0);
+    }
+    85% {
+        opacity: 0;
+        transform: translate(0, -12px);
+        animation-timing-function: ease-out;
+    }
+    94%, 100% {
+        opacity: 1;
+        transform: translate(0, 0);
+    }
+}
+
+@keyframes sp-flap-left {
+    0%, 44% { transform: rotate(-135deg); }
+    49%, 84% { transform: rotate(0deg); }
+    85%, 100% { transform: rotate(-135deg); }
+}
+
+@keyframes sp-flap-right {
+    0%, 45% { transform: rotate(135deg); }
+    50%, 84% { transform: rotate(0deg); }
+    85%, 100% { transform: rotate(135deg); }
+}
+
+@keyframes sp-tape {
+    0%, 50% { transform: scaleY(0); }
+    54%, 84% { transform: scaleY(1); }
+    85%, 100% { transform: scaleY(0); }
+}
+
+@keyframes sp-ok {
+    0%, 48% {
+        opacity: 0;
+        transform: scale(0);
+    }
+    52% {
+        opacity: 1;
+        transform: scale(1.25);
+    }
+    55%, 74% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    78%, 100% {
+        opacity: 0;
+        transform: scale(0);
+    }
+}

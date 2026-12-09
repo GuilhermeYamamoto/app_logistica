@@ -8,7 +8,15 @@
         rel="stylesheet"
         href="{{ url_for('static', path='css/stock_picking/pre_separacao.css') }}?v={{ static_asset_version('css/stock_picking/pre_separacao.css') }}"
     >
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', path='css/loading/pre_separacao.css') }}?v={{ static_asset_version('css/loading/pre_separacao.css') }}"
+    >
 
+{% endblock %}
+
+{% block inventory_loading %}
+    {% include "loading/pre_separacao.html" %}
 {% endblock %}
 
 
