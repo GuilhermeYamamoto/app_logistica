@@ -32,3 +32,15 @@ async def acompanhamento_pedidos_page(request: Request, client: OdooClient = Dep
         name="acompanhamento_pedidos/acompanhamento_pedidos.html",
         context={"orders": orders},
     )
+
+
+@router.get("/api/acompanhamento-pedidos/{order_id}/itens")
+def acompanhamento_pedidos_itens(order_id: int, client: OdooClient = Depends(get_odoo_client)):
+    """Retorna os itens (sale.order.line) do pedido de venda selecionado."""
+    return AcompanhamentoPedidosService.list_order_items(client, order_id)
+
+
+@router.get("/api/acompanhamento-pedidos/{order_id}/ordem-compra/{product_id}")
+def acompanhamento_pedidos_ordem_compra(order_id: int, product_id: int, client: OdooClient = Depends(get_odoo_client)):
+    """Retorna os pedidos de compra ligados a um item (produto) do pedido de venda."""
+    return AcompanhamentoPedidosService.get_item_purchase_orders(client, order_id, product_id)

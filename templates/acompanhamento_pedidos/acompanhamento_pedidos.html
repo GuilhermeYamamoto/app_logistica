@@ -26,84 +26,160 @@
         <div class="topbar-actions" data-theme-toggle-container></div>
     </header>
 
-    <!-- RESUMO: cada card filtra a tabela pela situação da entrega -->
-    <section class="dashboard orders-dashboard" aria-label="Resumo dos pedidos">
-        <button class="dashboard-card total active" data-filter="todos" type="button">
-            <span class="dashboard-label">TOTAL</span>
-            <strong>{{ orders | length }}</strong>
-        </button>
-        <button class="dashboard-card late" data-filter="atrasado" type="button">
-            <span class="dashboard-label">HOJE / ATRASADOS</span>
-            <strong>{{ atrasados | length }}</strong>
-        </button>
-        <button class="dashboard-card tomorrow" data-filter="amanha" type="button">
-            <span class="dashboard-label">AMANHÃ</span>
-            <strong>{{ amanha | length }}</strong>
-        </button>
-        <button class="dashboard-card completed" data-filter="no-prazo" type="button">
-            <span class="dashboard-label">NO PRAZO</span>
-            <strong>{{ no_prazo | length }}</strong>
-        </button>
-    </section>
+    <!-- Tela dividida: à esquerda os pedidos, à direita os itens do pedido selecionado -->
+    <div id="ordersLayout" class="orders-layout">
+        <div class="orders-pane-main">
+            <!-- RESUMO: cada card filtra a tabela pela situação da entrega -->
+            <section class="dashboard orders-dashboard" aria-label="Resumo dos pedidos">
+                <button class="dashboard-card total active" data-filter="todos" type="button">
+                    <span class="dashboard-label">TOTAL</span>
+                    <strong>{{ orders | length }}</strong>
+                </button>
+                <button class="dashboard-card late" data-filter="atrasado" type="button">
+                    <span class="dashboard-label">HOJE / ATRASADOS</span>
+                    <strong>{{ atrasados | length }}</strong>
+                </button>
+                <button class="dashboard-card tomorrow" data-filter="amanha" type="button">
+                    <span class="dashboard-label">AMANHÃ</span>
+                    <strong>{{ amanha | length }}</strong>
+                </button>
+                <button class="dashboard-card completed" data-filter="no-prazo" type="button">
+                    <span class="dashboard-label">NO PRAZO</span>
+                    <strong>{{ no_prazo | length }}</strong>
+                </button>
+            </section>
 
-    <!-- MAIN CONTENT -->
-    <main class="main-content">
-        <div class="content-header">
-            <div>
-                <h2 id="currentSection">TODOS OS PEDIDOS</h2>
-                <span id="resultCount">{{ orders | length }} {{ "pedido" if orders | length == 1 else "pedidos" }}</span>
-            </div>
-            <div class="orders-legend" aria-hidden="true">
-                <span class="delivery-badge atrasado">Hoje / atrasado</span>
-                <span class="delivery-badge amanha">Amanhã</span>
-            </div>
+            <!-- MAIN CONTENT -->
+            <main class="main-content">
+                <div class="content-header">
+                    <div>
+                        <h2 id="currentSection">TODOS OS PEDIDOS</h2>
+                        <span id="resultCount">{{ orders | length }} {{ "pedido" if orders | length == 1 else "pedidos" }}</span>
+                    </div>
+                    <div class="orders-legend" aria-hidden="true">
+                        <span class="delivery-badge atrasado">Hoje / atrasado</span>
+                        <span class="delivery-badge amanha">Amanhã</span>
+                    </div>
+                </div>
+
+                <section class="orders-card" aria-label="Pedidos de venda no inventário">
+                    <div class="orders-table-wrapper">
+                        <table class="orders-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Nr. Pedido</th>
+                                    <th scope="col">Emissão</th>
+                                    <th scope="col">Entrega</th>
+                                    <th scope="col">Cliente</th>
+                                    <th scope="col" class="numeric">Peso (kg)</th>
+                                    <th scope="col" class="numeric">Itens</th>
+                                </tr>
+                            </thead>
+                            <tbody id="ordersTableBody">
+                                {% for order in orders %}
+                                    <tr
+                                        class="order-row status-{{ order.delivery_status }}"
+                                        data-order-id="{{ order.id }}"
+                                        data-status="{{ 'no-prazo' if order.delivery_status == 'sem-data' else order.delivery_status }}"
+                                        data-order-name="{{ order.name }}"
+                                        data-date-order="{{ order.date_order }}"
+                                        data-partner="{{ order.partner }}"
+                                        data-delivery="{{ order.data_entrega }}"
+                                        data-delivery-status="{{ order.delivery_status }}"
+                                        tabindex="0"
+                                        aria-label="Ver itens do pedido {{ order.name }}"
+                                    >
+                                        <td class="order-name">{{ order.name }}</td>
+                                        <td>{{ order.date_order }}</td>
+                                        <td>
+                                            {% if order.data_entrega %}
+                                                <span class="delivery-badge {{ order.delivery_status }}">{{ order.data_entrega }}</span>
+                                            {% else %}
+                                                <span class="delivery-empty">Sem data</span>
+                                            {% endif %}
+                                        </td>
+                                        <td class="order-partner" title="{{ order.partner }}">{{ order.partner }}</td>
+                                        <td class="numeric">{{ order.peso | numero_br(3) }}</td>
+                                        <td class="numeric">{{ order.quantidade_itens }}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div id="emptyState" class="empty-state{% if orders %} hidden{% endif %}">
+                        <div class="empty-icon"><svg class="ui-icon empty-icon-svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16 9.5"/></svg></div>
+                        <h3>NENHUM PEDIDO ENCONTRADO</h3>
+                        <p>Não existem pedidos nesta categoria.</p>
+                    </div>
+                </section>
+            </main>
         </div>
 
-        <section class="orders-card" aria-label="Pedidos de venda no inventário">
-            <div class="orders-table-wrapper">
-                <table class="orders-table">
-                    <thead>
-                        <tr>
-                            <th scope="col">Nr. Pedido</th>
-                            <th scope="col">Emissão</th>
-                            <th scope="col">Entrega</th>
-                            <th scope="col">Cliente</th>
-                            <th scope="col" class="numeric">Peso (kg)</th>
-                            <th scope="col" class="numeric">Itens</th>
-                        </tr>
-                    </thead>
-                    <tbody id="ordersTableBody">
-                        {% for order in orders %}
-                            <tr
-                                class="order-row status-{{ order.delivery_status }}"
-                                data-order-id="{{ order.id }}"
-                                data-status="{{ 'no-prazo' if order.delivery_status == 'sem-data' else order.delivery_status }}"
-                            >
-                                <td class="order-name">{{ order.name }}</td>
-                                <td>{{ order.date_order }}</td>
-                                <td>
-                                    {% if order.data_entrega %}
-                                        <span class="delivery-badge {{ order.delivery_status }}">{{ order.data_entrega }}</span>
-                                    {% else %}
-                                        <span class="delivery-empty">Sem data</span>
-                                    {% endif %}
-                                </td>
-                                <td class="order-partner" title="{{ order.partner }}">{{ order.partner }}</td>
-                                <td class="numeric">{{ order.peso | numero_br(3) }}</td>
-                                <td class="numeric">{{ order.quantidade | numero_br(0) }}</td>
-                            </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+        <!-- SEGUNDA TELA: itens do pedido selecionado (abre ao clicar em um pedido) -->
+        <aside id="orderDetail" class="orders-pane-detail" aria-hidden="true" aria-labelledby="orderDetailTitle">
+            <div class="detail-inner">
+                <header class="detail-header">
+                    <div class="detail-heading">
+                        <span class="detail-kicker">ITENS DO PEDIDO</span>
+                        <h2 id="orderDetailTitle">-</h2>
+                        <p class="detail-subtitle">
+                            <span id="orderDetailPartner"></span>
+                            <span id="orderDetailDelivery" class="delivery-badge"></span>
+                        </p>
+                    </div>
+                    <button id="orderDetailClose" class="detail-close" type="button" aria-label="Fechar itens do pedido">×</button>
+                </header>
+
+                <div id="orderDetailSummary" class="detail-summary" aria-live="polite"></div>
+
+                <section class="orders-card detail-card" aria-label="Itens do pedido de venda">
+                    <div class="orders-table-wrapper detail-table-wrapper">
+                        <table class="orders-table items-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Nr. Pedido</th>
+                                    <th scope="col">Etapa do Inventário</th>
+                                    <th scope="col">Entrega</th>
+                                    <th scope="col">Código do Produto</th>
+                                    <th scope="col" class="numeric">Qtde</th>
+                                    <th scope="col" class="numeric">Qtde Faturada</th>
+                                    <th scope="col">Un.</th>
+                                    <th scope="col">Fornecedor</th>
+                                    <th scope="col">Requer Certificado</th>
+                                    <th scope="col" class="numeric">Qtde a Comprar</th>
+                                    <th scope="col">Ordem de Compra</th>
+                                    <th scope="col">Lote</th>
+                                    <th scope="col">Nr. Pedido Cliente</th>
+                                    <th scope="col">Código Produto Cliente</th>
+                                </tr>
+                            </thead>
+                            <tbody id="orderItemsBody"></tbody>
+                        </table>
+                    </div>
+                    <div id="orderDetailMessage" class="detail-message hidden"></div>
+                </section>
             </div>
 
-            <div id="emptyState" class="empty-state{% if orders %} hidden{% endif %}">
-                <div class="empty-icon"><svg class="ui-icon empty-icon-svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16 9.5"/></svg></div>
-                <h3>NENHUM PEDIDO ENCONTRADO</h3>
-                <p>Não existem pedidos nesta categoria.</p>
+            <!-- MODAL DA ORDEM DE COMPRA: abre só sobre a tela da direita -->
+            <div id="purchaseModal" class="modal-overlay detail-modal-overlay hidden" aria-hidden="true">
+                <div class="modal purchase-modal" role="dialog" aria-modal="true" aria-labelledby="purchaseModalTitle">
+                    <div class="modal-header">
+                        <div>
+                            <span class="modal-kicker">ORDEM DE COMPRA</span>
+                            <h2 id="purchaseModalTitle">-</h2>
+                            <p id="purchaseModalSubtitle"></p>
+                        </div>
+                        <button class="close-modal" type="button" data-close-purchase aria-label="Fechar ordem de compra">×</button>
+                    </div>
+                    <div id="purchaseModalBody" class="purchase-modal-body" aria-live="polite"></div>
+                    <div class="modal-footer">
+                        <button class="secondary-button" type="button" data-close-purchase>FECHAR</button>
+                    </div>
+                </div>
             </div>
-        </section>
-    </main>
+        </aside>
+    </div>
 
     {% include "base/help_widget.html" %}
 {% endblock %}

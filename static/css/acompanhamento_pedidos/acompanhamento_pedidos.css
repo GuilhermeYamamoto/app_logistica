@@ -13,6 +13,12 @@
     --orders-tomorrow: #facc15;
     --orders-tomorrow-text: #422006;
     --grad-yellow: linear-gradient(135deg, #fde047, #f59e0b);
+    --orders-selected: rgba(124, 58, 237, .14);
+    --orders-detail-background: #ece8f8;
+    --orders-detail-shadow: rgba(76, 29, 149, .38);
+    --orders-skeleton: #e4def4;
+    --orders-skeleton-shine: #f6f3fd;
+    --split-duration: .6s;
 }
 
 html[data-theme="dark"] {
@@ -21,6 +27,11 @@ html[data-theme="dark"] {
     --orders-head-background: #1d2b44;
     --orders-row-hover: rgba(196, 181, 253, .10);
     --orders-late: #f43f5e;
+    --orders-selected: rgba(196, 181, 253, .18);
+    --orders-detail-background: #13233c;
+    --orders-detail-shadow: rgba(0, 0, 0, .6);
+    --orders-skeleton: #2b3d5a;
+    --orders-skeleton-shine: #3a4f70;
 }
 
 /* =========================================================
@@ -181,6 +192,776 @@ html[data-theme="dark"] {
 }
 
 /* =========================================================
+   TELA DIVIDIDA
+   Sem pedido selecionado, a lista ocupa a tela inteira. Ao clicar em um
+   pedido, o layout recebe "is-split": o painel de itens cresce a partir da
+   direita (flex-basis) e empurra a lista, que se estreita para a esquerda.
+========================================================= */
+
+.orders-layout {
+    display: flex;
+    align-items: flex-start;
+}
+
+.orders-pane-main {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.orders-pane-main .dashboard,
+.orders-pane-main .main-content {
+    transition: padding var(--split-duration) var(--hw-ease);
+}
+
+.orders-pane-detail {
+    position: sticky;
+    top: var(--topbar-height);
+    flex: 0 0 0%;
+    height: calc(100vh - var(--topbar-height));
+    overflow: hidden;
+    background: var(--orders-detail-background);
+    visibility: hidden;
+    transition:
+        flex-basis var(--split-duration) var(--hw-ease),
+        box-shadow var(--split-duration) ease,
+        visibility 0s linear var(--split-duration);
+}
+
+/* Linha em degradê marcando a divisão entre as duas telas. */
+.orders-pane-detail::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 4px;
+    background: linear-gradient(180deg, #7c3aed 0%, #ec4899 55%, #fdba74 100%);
+}
+
+.orders-layout.is-split .orders-pane-detail {
+    flex-basis: 56%;
+    visibility: visible;
+    /* Sombra projetada sobre a lista: separa visualmente as duas telas. */
+    box-shadow: -26px 0 44px -22px var(--orders-detail-shadow);
+    transition:
+        flex-basis var(--split-duration) var(--hw-ease),
+        box-shadow var(--split-duration) ease,
+        visibility 0s;
+}
+
+.orders-layout.is-split .orders-pane-main .dashboard {
+    padding-right: 20px;
+}
+
+.orders-layout.is-split .orders-pane-main .main-content {
+    padding-right: 20px;
+}
+
+/* Cards de resumo mais compactos enquanto a lista está estreita. */
+.orders-dashboard .dashboard-card,
+.orders-dashboard .dashboard-label,
+.orders-dashboard .dashboard-card strong {
+    transition:
+        min-height var(--split-duration) var(--hw-ease),
+        font-size var(--split-duration) var(--hw-ease),
+        transform .2s ease,
+        box-shadow .2s ease;
+}
+
+.orders-layout.is-split .orders-dashboard {
+    gap: 10px;
+}
+
+.orders-layout.is-split .orders-dashboard .dashboard-card {
+    min-height: 78px;
+    padding: 0 8px;
+    border-radius: 18px;
+    text-align: center;
+}
+
+.orders-layout.is-split .orders-dashboard .dashboard-label {
+    font-size: 11px;
+    letter-spacing: .06em;
+}
+
+.orders-layout.is-split .orders-dashboard .dashboard-card strong {
+    font-size: 28px;
+}
+
+.orders-layout.is-split .orders-legend {
+    display: none;
+}
+
+/* Lista mais compacta enquanto dividida, para caber todas as colunas. */
+.orders-layout.is-split .orders-pane-main .orders-table {
+    font-size: 13px;
+}
+
+.orders-layout.is-split .orders-pane-main .orders-table th,
+.orders-layout.is-split .orders-pane-main .orders-table td {
+    padding: 8px 9px;
+}
+
+.orders-layout.is-split .orders-pane-main .delivery-badge {
+    padding: 3px 8px;
+    font-size: 12px;
+}
+
+.orders-layout.is-split .orders-table .order-partner {
+    max-width: 140px;
+}
+
+/* Linhas da lista de pedidos são clicáveis. */
+.order-row {
+    cursor: pointer;
+}
+
+.order-row:focus-visible {
+    outline: 2px solid var(--purple);
+    outline-offset: -2px;
+}
+
+.orders-table tbody tr.order-row.is-selected {
+    background: var(--orders-selected);
+}
+
+.order-row.is-selected .order-name {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+/* =========================================================
+   SEGUNDA TELA: ITENS DO PEDIDO
+========================================================= */
+
+/*
+ * O conteúdo tem largura mínima para não se espremer enquanto o painel
+ * cresce; ele entra deslizando e aparecendo depois que a divisão começa.
+ */
+.detail-inner {
+    display: flex;
+    width: 100%;
+    min-width: 520px;
+    height: 100%;
+    padding: 20px 28px 22px 26px;
+    flex-direction: column;
+    gap: 14px;
+    opacity: 0;
+    transform: translateX(48px);
+    transition: opacity .25s ease, transform .35s var(--hw-ease);
+}
+
+.orders-layout.is-split .detail-inner {
+    opacity: 1;
+    transform: none;
+    transition:
+        opacity .4s ease .2s,
+        transform .6s var(--hw-ease) .15s;
+}
+
+.detail-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.detail-kicker {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--orders-accent);
+    font-size: 12px;
+    font-weight: 900;
+    letter-spacing: .14em;
+}
+
+.detail-heading h2 {
+    color: var(--text);
+    font-size: 26px;
+    font-weight: 900;
+    line-height: 1.1;
+}
+
+.detail-subtitle {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 6px;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.detail-close {
+    display: flex;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+    color: var(--text);
+    font-size: 26px;
+    line-height: 1;
+    transition: transform .25s var(--hw-ease), background-color .2s ease, color .2s ease;
+}
+
+.detail-close:hover {
+    background: var(--red);
+    color: #ffffff;
+    transform: rotate(90deg);
+}
+
+/* Resumo do pedido: chips com totais e com a quantidade de itens por etapa. */
+.detail-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-height: 34px;
+}
+
+.summary-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 12px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    animation: orders-fade-up .45s var(--hw-ease) both;
+    animation-delay: calc(var(--i, 0) * 50ms);
+}
+
+.summary-chip strong {
+    color: var(--text);
+    font-size: 14px;
+    letter-spacing: 0;
+}
+
+.summary-chip.stage {
+    border: 0;
+    background: var(--grad-violet);
+    color: rgba(255, 255, 255, .88);
+}
+
+.summary-chip.stage strong {
+    color: #ffffff;
+}
+
+.summary-chip.waiting {
+    border-style: dashed;
+}
+
+/* A tabela de itens ocupa a altura restante do painel e rola nos dois sentidos. */
+.detail-card {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+    flex-direction: column;
+}
+
+.detail-table-wrapper {
+    max-height: none;
+    min-height: 0;
+    flex: 1;
+}
+
+.items-table td {
+    font-variant-numeric: tabular-nums;
+}
+
+.items-table .item-product {
+    color: var(--orders-accent);
+    font-weight: 900;
+}
+
+.items-table .item-empty {
+    color: var(--muted);
+    opacity: .6;
+}
+
+.items-table .item-supplier {
+    max-width: 260px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.item-row {
+    animation: orders-fade-up .45s var(--hw-ease) both;
+    animation-delay: calc(var(--i, 0) * 35ms);
+}
+
+.stage-pill {
+    display: inline-block;
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: var(--grad-violet);
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 800;
+}
+
+.stage-pill.waiting {
+    border: 1px dashed var(--orders-accent);
+    background: transparent;
+    color: var(--orders-accent);
+}
+
+/* Carregamento: linhas "esqueleto" com brilho enquanto o Odoo responde. */
+.skeleton-row td {
+    padding-top: 13px;
+    padding-bottom: 13px;
+}
+
+.skeleton-bar {
+    display: block;
+    width: var(--w, 80px);
+    height: 12px;
+    border-radius: 6px;
+    background: linear-gradient(90deg, var(--orders-skeleton) 25%, var(--orders-skeleton-shine) 50%, var(--orders-skeleton) 75%);
+    background-size: 200% 100%;
+    animation: orders-shimmer 1.2s linear infinite;
+}
+
+.detail-message {
+    padding: 34px 20px;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 700;
+    text-align: center;
+}
+
+.detail-message.error {
+    color: var(--orders-late);
+}
+
+@keyframes orders-fade-up {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes orders-shimmer {
+    from {
+        background-position: 200% 0;
+    }
+
+    to {
+        background-position: -200% 0;
+    }
+}
+
+/* =========================================================
+   ORDEM DE COMPRA: botão CONSULTAR e modal
+   O modal segue o visual dos modais do inventário, mas ocupa apenas
+   a tela da direita (o overlay fica dentro do painel de itens).
+========================================================= */
+
+.consult-button {
+    padding: 5px 14px;
+    border-radius: 999px;
+    background: var(--grad-blue);
+    box-shadow: 0 6px 14px rgba(37, 99, 235, .28);
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 900;
+    letter-spacing: .08em;
+    transition: transform .15s ease, box-shadow .15s ease, filter .15s ease;
+}
+
+.consult-button:hover {
+    filter: brightness(1.08);
+    box-shadow: 0 8px 18px rgba(37, 99, 235, .38);
+    transform: translateY(-1px);
+}
+
+.consult-button:active {
+    transform: scale(.96);
+}
+
+.consult-button:focus-visible {
+    outline: 2px solid var(--orders-accent);
+    outline-offset: 2px;
+}
+
+.orders-pane-detail .detail-modal-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    padding: 24px;
+}
+
+.purchase-modal {
+    width: min(620px, 100%);
+    max-height: 100%;
+    background: var(--surface);
+}
+
+.purchase-modal .modal-kicker {
+    color: var(--orders-accent);
+}
+
+.purchase-modal .modal-header h2 {
+    color: var(--text);
+}
+
+.purchase-modal .modal-footer {
+    padding-top: 6px;
+}
+
+.purchase-modal-body {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 0 26px;
+}
+
+/* ---------- Rótulos e valores ---------- */
+
+.purchase-label {
+    display: block;
+    color: var(--orders-label);
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    opacity: .75;
+}
+
+.purchase-value {
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.purchase-modal-body .item-empty {
+    color: var(--muted);
+    font-weight: 700;
+    opacity: .7;
+}
+
+.purchase-icon {
+    display: flex;
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    background: var(--grad-violet);
+    box-shadow: 0 6px 14px rgba(124, 58, 237, .25);
+    color: #ffffff;
+}
+
+.purchase-icon svg {
+    width: 20px;
+    height: 20px;
+}
+
+.purchase-icon.box {
+    background: var(--grad-blue);
+    box-shadow: 0 6px 14px rgba(37, 99, 235, .25);
+}
+
+.purchase-icon.shield {
+    background: var(--grad-green);
+    box-shadow: 0 6px 14px rgba(5, 150, 105, .25);
+}
+
+/* ---------- Bloco do item: produto, unidade e datas ---------- */
+
+.purchase-item {
+    display: flex;
+    padding: 16px;
+    border-radius: 18px;
+    background: var(--orders-detail-background);
+    flex-direction: column;
+    gap: 12px;
+    animation: orders-fade-up .45s var(--hw-ease) both;
+}
+
+.purchase-product {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.purchase-product-text {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.purchase-product-name {
+    color: var(--text);
+    font-size: 16px;
+    font-weight: 900;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.purchase-unit {
+    display: flex;
+    min-width: 72px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: var(--surface);
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+}
+
+.purchase-unit-value {
+    color: var(--orders-accent);
+    font-size: 18px;
+    font-weight: 900;
+}
+
+.purchase-dates {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.purchase-tile {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: var(--surface);
+}
+
+.purchase-tile-text {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+}
+
+/* ---------- Cartão de cada pedido de compra ---------- */
+
+.purchase-card {
+    position: relative;
+    display: flex;
+    overflow: hidden;
+    padding: 16px 16px 16px 21px;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+    flex-direction: column;
+    gap: 14px;
+    animation: orders-fade-up .45s var(--hw-ease) both;
+    animation-delay: calc(var(--i, 0) * 70ms);
+}
+
+/* Faixa em degradê à esquerda, como os cards do inventário. */
+.purchase-card::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 5px;
+    background: linear-gradient(180deg, #7c3aed 0%, #ec4899 55%, #fdba74 100%);
+}
+
+.purchase-card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.purchase-number {
+    min-width: 0;
+}
+
+.purchase-supplier {
+    margin-top: 10px;
+}
+
+.purchase-supplier-value {
+    display: block;
+    margin-top: 2px;
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 800;
+    overflow-wrap: anywhere;
+}
+
+.purchase-number-value {
+    display: block;
+    margin-top: 2px;
+    color: var(--orders-accent);
+    font-size: 24px;
+    font-weight: 900;
+    line-height: 1.1;
+}
+
+.purchase-position {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    text-align: right;
+}
+
+.purchase-tags {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+}
+
+.purchase-card .purchase-tile {
+    background: var(--orders-detail-background);
+}
+
+/* ---------- Recebimento: pedido x recebido ---------- */
+
+.purchase-receipt {
+    display: flex;
+    padding: 14px;
+    border-radius: 14px;
+    background: var(--orders-detail-background);
+    flex-direction: column;
+    gap: 10px;
+}
+
+.purchase-receipt-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+}
+
+.purchase-percent {
+    color: var(--text);
+    font-size: 20px;
+    font-weight: 900;
+}
+
+.purchase-progress {
+    height: 10px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--orders-skeleton);
+}
+
+.purchase-progress-fill {
+    display: block;
+    width: var(--progress, 0%);
+    height: 100%;
+    border-radius: inherit;
+    background: var(--grad-orange);
+    animation: purchase-progress-in .9s var(--hw-ease) .2s both;
+}
+
+.purchase-receipt.is-complete .purchase-progress-fill {
+    background: var(--grad-green);
+}
+
+.purchase-receipt.is-complete .purchase-percent {
+    color: var(--green);
+}
+
+.purchase-receipt.is-partial .purchase-percent {
+    color: var(--orange);
+}
+
+.purchase-receipt.is-empty .purchase-percent {
+    color: var(--muted);
+}
+
+.purchase-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.purchase-stat {
+    display: flex;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: var(--surface);
+    flex-direction: column;
+    gap: 3px;
+}
+
+@keyframes purchase-progress-in {
+    from {
+        width: 0;
+    }
+}
+
+/* ---------- Carregamento ---------- */
+
+.purchase-skeleton {
+    gap: 12px;
+}
+
+.purchase-skeleton .skeleton-bar {
+    height: 14px;
+}
+
+.purchase-skeleton .purchase-skeleton-title {
+    height: 22px;
+}
+
+@media (max-width: 640px) {
+    .purchase-dates,
+    .purchase-stats {
+        grid-template-columns: 1fr;
+    }
+
+    .purchase-card-head {
+        flex-direction: column;
+    }
+
+    .purchase-position {
+        align-items: flex-start;
+        text-align: left;
+    }
+
+    .purchase-tags {
+        justify-content: flex-start;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .orders-pane-detail,
+    .detail-inner,
+    .item-row,
+    .summary-chip,
+    .purchase-card,
+    .purchase-item,
+    .purchase-progress-fill {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+
+/* =========================================================
    RESPONSIVO
 ========================================================= */
 
@@ -191,5 +972,39 @@ html[data-theme="dark"] {
 
     .orders-legend {
         display: none;
+    }
+}
+
+/* Em telas pequenas não há espaço para dividir: os itens abrem por cima da lista. */
+@media (max-width: 900px) {
+    .orders-pane-detail {
+        position: fixed;
+        z-index: 950;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        width: 100%;
+        height: auto;
+        transform: translateX(100%);
+        transition:
+            transform var(--split-duration) var(--hw-ease),
+            visibility 0s linear var(--split-duration);
+    }
+
+    .orders-layout.is-split .orders-pane-detail {
+        transform: none;
+        transition:
+            transform var(--split-duration) var(--hw-ease),
+            visibility 0s;
+    }
+
+    .detail-inner {
+        min-width: 0;
+        padding: max(20px, var(--safe-top)) 16px 18px 20px;
+    }
+
+    .orders-layout.is-split .orders-pane-main .dashboard,
+    .orders-layout.is-split .orders-pane-main .main-content {
+        padding-right: 28px;
     }
 }
