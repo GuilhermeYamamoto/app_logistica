@@ -181,6 +181,22 @@ class InventoryService:
                 elif picking_type_id == 1390: # Etapa criada apenas para diferenciar a conferencia da expedicao da armazenagem, que no Odoo são realizadas no mesmo picking_type_id (139)
                     pickings = client.execute("stock.picking", "search_read", [("picking_type_id", "=", 139), ("state", "in", ["assigned"]), ("x_studio_local_definido", "=", False)], fields=["name", "origin", "partner_id", "state", "scheduled_date", "move_ids_without_package", "move_line_ids_without_package", "fotos_count", "pedido_compra_id", "pedido_venda_id", "parent_dfe_nfe_infnfe_ide_nnf", "user_id", "tag_ids","x_studio_local_do_material", "carrier_id"], order="scheduled_date asc, id asc")
 
+            # Recebimento qualidade: conta as fotos direto no modelo
+            # stock.picking.picture. Assim as fotos que o Odoo replica para o
+            # outro picking do mesmo produto também liberam a validação, mesmo
+            # que não apareçam no campo fotos_count.
+            picture_counts: Dict[int, int] = defaultdict(int)
+            if picking_type_id == 137 and pickings:
+                pictures = client.execute(
+                    "stock.picking.picture",
+                    "search_read",
+                    [("picking_id", "in", [picking["id"] for picking in pickings])],
+                    fields=["picking_id"],
+                )
+                for picture in pictures:
+                    if picture.get("picking_id"):
+                        picture_counts[picture["picking_id"][0]] += 1
+
             batch_ids = list({
                 picking["batch_id"][0]
                 for picking in pickings
@@ -460,6 +476,7 @@ class InventoryService:
                 photo_count = len(photo_relation)
             else:
                 photo_count = int(photo_relation or 0)
+            photo_count = max(photo_count, picture_counts.get(picking["id"], 0))
 
             carrier_data = picking.get("carrier_id")
             carrier_id = None
@@ -615,19 +632,22 @@ class InventoryService:
         return {"picking_type_id": picking_type_id, "records": records}
 
     ####################################
-    #  AGRUPAR PICKINGS DE ESTOQUE E VENDA
+    #  AGRUPAR PICKINGS DO MESMO PRODUTO
     ####################################
     #
-    #  No recebimento qualidade, o mesmo produto pode chegar em dois
-    #  pickings: um para estoque (marcador ESTOQUE, tag 35 no Odoo — a
-    #  mesma regra da tarja "ESTOQUE" no card) e outro para venda (sem
-    #  o marcador). Eles formam um par quando têm o mesmo número de NF
-    #  e os mesmos produtos.
+    #  No recebimento qualidade, o mesmo produto pode chegar em mais de
+    #  um picking (ex.: um para estoque e outro para venda). Para o
+    #  usuário validar todos os pickings do produto antes de ir para o
+    #  próximo, os pickings com os mesmos produtos ficam um abaixo do
+    #  outro.
     #
     #  Ordem final:
-    #    - pickings de estoque na ordem original (data), cada um
-    #      seguido logo abaixo pelo(s) picking(s) de venda do seu par;
-    #    - no final, os pickings de venda que não têm par de estoque.
+    #    - os grupos seguem a ordem em que o produto aparece primeiro
+    #      (data); dentro do grupo, o picking de estoque (tag 35, a
+    #      mesma da tarja "ESTOQUE") vem antes do de venda;
+    #    - no final, os grupos que têm apenas pickings de venda.
+    #
+    #  Exemplo: X(estoque), Y, X(venda)  ->  X(estoque), X(venda), Y
     #
     ####################################
     @staticmethod
@@ -641,38 +661,29 @@ class InventoryService:
                 for tag_id in (record.get("tagIds") or [])
             )
 
-        def pair_key(record: Dict[str, Any]):
+        def product_key(record: Dict[str, Any]):
             product_ids = frozenset(
                 move["product_id"][0]
                 for move in moves_by_picking.get(record["id"], [])
                 if move.get("product_id")
             )
-            if not record.get("nf_number") or not product_ids:
-                return None
-            return (str(record["nf_number"]), product_ids)
+            # Picking sem produto fica sozinho no próprio grupo.
+            return product_ids or ("picking", record["id"])
 
-        sales_by_key: Dict[Any, List[Dict[str, Any]]] = defaultdict(list)
+        groups: Dict[Any, List[Dict[str, Any]]] = {}
         for record in records:
-            key = pair_key(record)
-            if not is_stock(record) and key is not None:
-                sales_by_key[key].append(record)
+            groups.setdefault(product_key(record), []).append(record)
 
         grouped: List[Dict[str, Any]] = []
-        placed_ids = set()
-        for record in records:
-            if not is_stock(record):
-                continue
-            grouped.append(record)
-            placed_ids.add(record["id"])
-            key = pair_key(record)
-            if key is None:
-                continue
-            for sale_record in sales_by_key.pop(key, []):
-                grouped.append(sale_record)
-                placed_ids.add(sale_record["id"])
+        sale_only: List[Dict[str, Any]] = []
+        for group in groups.values():
+            ordered = [r for r in group if is_stock(r)] + [r for r in group if not is_stock(r)]
+            if any(is_stock(r) for r in group):
+                grouped.extend(ordered)
+            else:
+                sale_only.extend(ordered)
 
-        grouped.extend(record for record in records if record["id"] not in placed_ids)
-        return grouped
+        return grouped + sale_only
 
     @staticmethod
     def list_ready_to_print_records(client: OdooClient) -> Dict[str, Any]:
