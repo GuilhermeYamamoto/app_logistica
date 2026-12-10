@@ -17,6 +17,8 @@ class InventoryService:
     """Serviço responsável por lógica de inventário."""
 
     READY_TO_PRINT_STAGE_ID = 1480
+    # Marcador "ESTOQUE" dos pickings do recebimento qualidade.
+    STOCK_TAG_ID = 35
 
     @staticmethod
     def get_required_photo_count(picking: Dict[str, Any] | None) -> int:
@@ -617,9 +619,10 @@ class InventoryService:
     ####################################
     #
     #  No recebimento qualidade, o mesmo produto pode chegar em dois
-    #  pickings: um para estoque (sem pedido de venda) e outro para
-    #  venda (com pedido de venda). Eles formam um par quando têm o
-    #  mesmo número de NF e os mesmos produtos.
+    #  pickings: um para estoque (marcador ESTOQUE, tag 35 no Odoo — a
+    #  mesma regra da tarja "ESTOQUE" no card) e outro para venda (sem
+    #  o marcador). Eles formam um par quando têm o mesmo número de NF
+    #  e os mesmos produtos.
     #
     #  Ordem final:
     #    - pickings de estoque na ordem original (data), cada um
@@ -632,6 +635,12 @@ class InventoryService:
         records: List[Dict[str, Any]],
         moves_by_picking: Dict[int, List[Dict[str, Any]]],
     ) -> List[Dict[str, Any]]:
+        def is_stock(record: Dict[str, Any]) -> bool:
+            return any(
+                int(tag_id) == InventoryService.STOCK_TAG_ID
+                for tag_id in (record.get("tagIds") or [])
+            )
+
         def pair_key(record: Dict[str, Any]):
             product_ids = frozenset(
                 move["product_id"][0]
@@ -645,13 +654,13 @@ class InventoryService:
         sales_by_key: Dict[Any, List[Dict[str, Any]]] = defaultdict(list)
         for record in records:
             key = pair_key(record)
-            if record.get("pedido_venda_id") and key is not None:
+            if not is_stock(record) and key is not None:
                 sales_by_key[key].append(record)
 
         grouped: List[Dict[str, Any]] = []
         placed_ids = set()
         for record in records:
-            if record.get("pedido_venda_id"):
+            if not is_stock(record):
                 continue
             grouped.append(record)
             placed_ids.add(record["id"])
