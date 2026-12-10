@@ -17,6 +17,8 @@ class InventoryService:
     """Serviço responsável por lógica de inventário."""
 
     READY_TO_PRINT_STAGE_ID = 1480
+    # Marcador "ESTOQUE" dos pickings do recebimento qualidade.
+    STOCK_TAG_ID = 35
 
     @staticmethod
     def get_required_photo_count(picking: Dict[str, Any] | None) -> int:
@@ -178,6 +180,19 @@ class InventoryService:
                     pickings = client.execute("stock.picking", "search_read", [("picking_type_id", "=", picking_type_id), ("state", "in", ["assigned"]), ("x_studio_local_definido", "=", True)], fields=["name", "origin", "partner_id", "state", "scheduled_date", "move_ids_without_package", "move_line_ids_without_package", "fotos_count", "pedido_compra_id", "pedido_venda_id", "parent_dfe_nfe_infnfe_ide_nnf", "user_id", "tag_ids","x_studio_local_do_material", "carrier_id"], order="scheduled_date asc, id asc")
                 elif picking_type_id == 1390: # Etapa criada apenas para diferenciar a conferencia da expedicao da armazenagem, que no Odoo são realizadas no mesmo picking_type_id (139)
                     pickings = client.execute("stock.picking", "search_read", [("picking_type_id", "=", 139), ("state", "in", ["assigned"]), ("x_studio_local_definido", "=", False)], fields=["name", "origin", "partner_id", "state", "scheduled_date", "move_ids_without_package", "move_line_ids_without_package", "fotos_count", "pedido_compra_id", "pedido_venda_id", "parent_dfe_nfe_infnfe_ide_nnf", "user_id", "tag_ids","x_studio_local_do_material", "carrier_id"], order="scheduled_date asc, id asc")
+
+            # Recebimento qualidade: conta as fotos direto no Odoo
+            # (stock.picking.picture + campo "picture" do ponto de controle).
+            # Assim as fotos replicadas no ponto de controle a partir do outro
+            # picking (estoque/demanda) do mesmo pedido de venda e mesmo item
+            # também liberam a validação, mesmo que não apareçam em fotos_count.
+            picture_counts: Dict[int, int] = defaultdict(int)
+            check_photo_counts: Dict[int, int] = defaultdict(int)
+            if picking_type_id == 137 and pickings:
+                picture_counts, check_photo_counts = InventoryService.count_quality_photos(
+                    client,
+                    [picking["id"] for picking in pickings],
+                )
 
             batch_ids = list({
                 picking["batch_id"][0]
@@ -458,6 +473,9 @@ class InventoryService:
                 photo_count = len(photo_relation)
             else:
                 photo_count = int(photo_relation or 0)
+            photo_count = max(photo_count, picture_counts.get(picking["id"], 0))
+            check_photo_count = check_photo_counts.get(picking["id"], 0)
+            photo_count = max(photo_count, check_photo_count)
 
             carrier_data = picking.get("carrier_id")
             carrier_id = None
@@ -505,7 +523,10 @@ class InventoryService:
                 "scheduledDate": picking["scheduled_date"],
                 "photoCount": photo_count,
                 "requiredPhotoCount": required_photo_count,
-                "photosRegistered": photo_count >= required_photo_count,
+                "photosRegistered": (
+                    photo_count >= required_photo_count
+                    or check_photo_count > 0
+                ),
                 "barcodeRegistered": bool(barcode_registered),
                 "local": local,
                 "cliente": (cliente[1] if cliente else "Cliente não definido"),
@@ -607,7 +628,231 @@ class InventoryService:
 
             records.append(record)
 
+        if picking_type_id == 137:
+            records = InventoryService.group_stock_and_sale_records(records, moves_by_picking)
+
         return {"picking_type_id": picking_type_id, "records": records}
+
+    ####################################
+    #  CONTAR FOTOS DO RECEBIMENTO QUALIDADE
+    ####################################
+    #
+    #  Retorna duas contagens por picking:
+    #    - picture_counts: registros de stock.picking.picture (fotos
+    #      registradas pelo próprio picking);
+    #    - check_counts: pontos de controle (quality.check) com o campo
+    #      "picture" preenchido. É nesse campo que chegam as fotos
+    #      replicadas do outro picking (estoque/demanda) do mesmo pedido
+    #      de venda e mesmo item.
+    #
+    #  Uma falha nessas consultas não impede a listagem dos pickings.
+    #
+    ####################################
+    @staticmethod
+    def count_quality_photos(client, picking_ids: List[int]):
+        picture_counts: Dict[int, int] = defaultdict(int)
+        check_counts: Dict[int, int] = defaultdict(int)
+        if not picking_ids:
+            return picture_counts, check_counts
+
+        try:
+            pictures = client.execute(
+                "stock.picking.picture",
+                "search_read",
+                [("picking_id", "in", picking_ids)],
+                fields=["picking_id"],
+            )
+            for picture in pictures:
+                if picture.get("picking_id"):
+                    picture_counts[picture["picking_id"][0]] += 1
+        except (KeyError, OSError, xmlrpc.client.Error) as error:
+            print("Erro ao contar stock.picking.picture:", error)
+
+        try:
+            checks = client.execute(
+                "quality.check",
+                "search_read",
+                [("picking_id", "in", picking_ids), ("picture", "!=", False)],
+                fields=["picking_id"],
+            )
+            for check in checks:
+                if check.get("picking_id"):
+                    check_counts[check["picking_id"][0]] += 1
+        except (KeyError, OSError, xmlrpc.client.Error) as error:
+            print("Erro ao contar fotos do ponto de controle (quality.check):", error)
+
+        return picture_counts, check_counts
+
+    ####################################
+    #  REPLICAR FOTOS DO PONTO DE CONTROLE
+    ####################################
+    #
+    #  No recebimento qualidade, o mesmo item de um pedido de venda pode
+    #  chegar em dois pickings: um indo para o estoque e outro para a
+    #  demanda. Ao validar um deles, as fotos do ponto de controle
+    #  (quality.check.picture) do picking validado são copiadas para os
+    #  pontos de controle do outro picking, que ainda não foi validado.
+    #
+    #  Critério para o outro picking:
+    #    - mesmo tipo (137 - Recebimento Qualidade);
+    #    - mesmo pedido de venda;
+    #    - ainda não validado (estado diferente de done/cancel);
+    #    - ponto de controle do mesmo item (product_id).
+    #
+    #  Cada foto vai para o ponto de controle do mesmo item e, quando
+    #  possível, do mesmo ponto de qualidade (point_id). Pontos de
+    #  controle que já têm foto não são sobrescritos.
+    #
+    ####################################
+    @staticmethod
+    def replicate_quality_check_photos(client, picking_id: int) -> List[int]:
+        picking = client.execute(
+            "stock.picking",
+            "search_read",
+            [("id", "=", picking_id)],
+            fields=["pedido_venda_id"],
+            limit=1,
+        )
+        if not picking or not picking[0].get("pedido_venda_id"):
+            return []
+        pedido_venda_id = picking[0]["pedido_venda_id"][0]
+
+        source_checks = client.execute(
+            "quality.check",
+            "search_read",
+            [("picking_id", "=", picking_id), ("picture", "!=", False)],
+            fields=["id", "product_id", "point_id", "picture"],
+            order="id asc",
+        )
+        if not source_checks:
+            return []
+
+        product_ids = list({
+            check["product_id"][0]
+            for check in source_checks
+            if check.get("product_id")
+        })
+        if not product_ids:
+            return []
+
+        target_picking_ids = client.execute(
+            "stock.picking",
+            "search",
+            [
+                ("id", "!=", picking_id),
+                ("picking_type_id", "=", 137),
+                ("pedido_venda_id", "=", pedido_venda_id),
+                ("state", "not in", ["done", "cancel"]),
+            ],
+        )
+        if not target_picking_ids:
+            return []
+
+        # Apenas os pontos de controle do mesmo item que ainda estão sem foto.
+        target_checks = client.execute(
+            "quality.check",
+            "search_read",
+            [
+                ("picking_id", "in", target_picking_ids),
+                ("product_id", "in", product_ids),
+                ("picture", "=", False),
+            ],
+            fields=["id", "picking_id", "product_id", "point_id"],
+            order="id asc",
+        )
+
+        def many2one_id(value):
+            return value[0] if isinstance(value, (list, tuple)) and value else None
+
+        checks_by_picking: Dict[int, List[Dict[str, Any]]] = defaultdict(list)
+        for check in target_checks:
+            target_picking_id = many2one_id(check.get("picking_id"))
+            if target_picking_id:
+                checks_by_picking[target_picking_id].append(check)
+
+        replicated_picking_ids = []
+        for target_picking_id, checks in checks_by_picking.items():
+            used_ids = set()
+            for source in source_checks:
+                product_id = many2one_id(source.get("product_id"))
+                point_id = many2one_id(source.get("point_id"))
+                candidates = [
+                    check for check in checks
+                    if check["id"] not in used_ids
+                    and many2one_id(check.get("product_id")) == product_id
+                ]
+                target = next(
+                    (c for c in candidates if point_id and many2one_id(c.get("point_id")) == point_id),
+                    candidates[0] if candidates else None,
+                )
+                if not target:
+                    continue
+                client.execute(
+                    "quality.check",
+                    "write",
+                    [target["id"]],
+                    {"picture": source["picture"]},
+                )
+                used_ids.add(target["id"])
+
+            if used_ids:
+                replicated_picking_ids.append(target_picking_id)
+
+        return replicated_picking_ids
+
+    ####################################
+    #  AGRUPAR PICKINGS DO MESMO PRODUTO
+    ####################################
+    #
+    #  No recebimento qualidade, o mesmo produto pode chegar em mais de
+    #  um picking (ex.: um para estoque e outro para venda). Para o
+    #  usuário validar todos os pickings do produto antes de ir para o
+    #  próximo, os pickings com os mesmos produtos ficam um abaixo do
+    #  outro.
+    #
+    #  Ordem final:
+    #    - os grupos seguem a ordem em que o produto aparece primeiro
+    #      (data); dentro do grupo, o picking de estoque (tag 35, a
+    #      mesma da tarja "ESTOQUE") vem antes do de venda;
+    #    - no final, os grupos que têm apenas pickings de venda.
+    #
+    #  Exemplo: X(estoque), Y, X(venda)  ->  X(estoque), X(venda), Y
+    #
+    ####################################
+    @staticmethod
+    def group_stock_and_sale_records(
+        records: List[Dict[str, Any]],
+        moves_by_picking: Dict[int, List[Dict[str, Any]]],
+    ) -> List[Dict[str, Any]]:
+        def is_stock(record: Dict[str, Any]) -> bool:
+            return any(
+                int(tag_id) == InventoryService.STOCK_TAG_ID
+                for tag_id in (record.get("tagIds") or [])
+            )
+
+        def product_key(record: Dict[str, Any]):
+            product_ids = frozenset(
+                move["product_id"][0]
+                for move in moves_by_picking.get(record["id"], [])
+                if move.get("product_id")
+            )
+            # Picking sem produto fica sozinho no próprio grupo.
+            return product_ids or ("picking", record["id"])
+
+        groups: Dict[Any, List[Dict[str, Any]]] = {}
+        for record in records:
+            groups.setdefault(product_key(record), []).append(record)
+
+        grouped: List[Dict[str, Any]] = []
+        sale_only: List[Dict[str, Any]] = []
+        for group in groups.values():
+            ordered = [r for r in group if is_stock(r)] + [r for r in group if not is_stock(r)]
+            if any(is_stock(r) for r in group):
+                grouped.extend(ordered)
+            else:
+                sale_only.extend(ordered)
+
+        return grouped + sale_only
 
     @staticmethod
     def list_ready_to_print_records(client: OdooClient) -> Dict[str, Any]:
@@ -1397,7 +1642,23 @@ class InventoryService:
                 result = None
             else:
                 raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(e))
-        return {"success": True, "picking_id": picking_id, "result": result}
+
+        replicated_picking_ids = []
+        if picking_type_id and picking_type_id[0].get("picking_type_id") and picking_type_id[0]["picking_type_id"][0] == 137:
+            # Recebimento qualidade: replica as fotos do ponto de controle para
+            # o outro picking (estoque/demanda) do mesmo pedido de venda e item.
+            # Uma falha aqui não desfaz a validação já concluída no Odoo.
+            try:
+                replicated_picking_ids = InventoryService.replicate_quality_check_photos(client, picking_id)
+            except (KeyError, OSError, xmlrpc.client.Error) as error:
+                print("Erro ao replicar as fotos do ponto de controle:", error)
+
+        return {
+            "success": True,
+            "picking_id": picking_id,
+            "result": result,
+            "replicated_picking_ids": replicated_picking_ids,
+        }
 
     def valida_estoque_transitorio_automaticamente(client, picking_id):
         """
@@ -1650,6 +1911,94 @@ class InventoryService:
 
 
     ####################################
+    #  FOTOS DO PONTO DE CONTROLE DE UM PICKING
+    ####################################
+    #
+    #  Retorna os pontos de controle (quality.check) do picking com o
+    #  campo "picture" preenchido — por exemplo, as fotos replicadas do
+    #  outro picking (estoque/demanda) do mesmo pedido de venda e item.
+    #
+    #  Fotos idênticas a uma foto já registrada em stock.picking.picture
+    #  do mesmo picking são ignoradas, para não aparecerem em dobro.
+    #
+    ####################################
+    @staticmethod
+    def list_quality_check_photos(client, picking_id: int, picture_images: List[str]):
+        checks = client.execute(
+            "quality.check",
+            "search_read",
+            [("picking_id", "=", picking_id), ("picture", "!=", False)],
+            fields=["id", "picture"],
+            order="id asc",
+        )
+        known_images = set(picture_images or [])
+        return [
+            check for check in checks
+            if check.get("picture") and check["picture"] not in known_images
+        ]
+
+    ####################################
+    #  MÉTODO PARA LISTAR FOTOS DO PICKING
+    ####################################
+    #
+    #  Retorna as fotos já registradas de um picking, para que o
+    #  usuário possa revisá-las, excluí-las ou adicionar novas antes de
+    #  validar:
+    #    - source "picture": registros de stock.picking.picture;
+    #    - source "check": campo "picture" dos pontos de controle
+    #      (quality.check) do picking.
+    #
+    ####################################
+    @staticmethod
+    def list_picking_photos(client, picking_id: int):
+        try:
+            pictures = client.execute(
+                "stock.picking.picture",
+                "search_read",
+                [("picking_id", "=", picking_id)],
+                fields=["id", "image"],
+                order="id asc",
+            )
+        except (KeyError, OSError, xmlrpc.client.Error) as error:
+            print("Erro ao consultar stock.picking.picture:", error)
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Erro ao consultar as fotos no Odoo.") from error
+
+        try:
+            check_photos = InventoryService.list_quality_check_photos(
+                client,
+                picking_id,
+                [picture["image"] for picture in pictures if picture.get("image")],
+            )
+        except (KeyError, OSError, xmlrpc.client.Error) as error:
+            print("Erro ao consultar as fotos do ponto de controle (quality.check):", error)
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Erro ao consultar as fotos do ponto de controle no Odoo.") from error
+
+        def to_data_url(image_base64: str) -> str:
+            # O Odoo guarda apenas o conteúdo Base64; identifica o tipo
+            # pela assinatura para montar a URL exibida no navegador.
+            if image_base64.startswith("iVBOR"):
+                mime = "image/png"
+            elif image_base64.startswith("R0lGOD"):
+                mime = "image/gif"
+            elif image_base64.startswith("UklGR"):
+                mime = "image/webp"
+            else:
+                mime = "image/jpeg"
+            return f"data:{mime};base64,{image_base64}"
+
+        return {
+            "picking_id": picking_id,
+            "photos": [
+                {"id": picture["id"], "source": "picture", "image": to_data_url(picture["image"])}
+                for picture in pictures
+                if picture.get("image")
+            ] + [
+                {"id": check["id"], "source": "check", "image": to_data_url(check["picture"])}
+                for check in check_photos
+            ],
+        }
+
+    ####################################
     #  MÉTODO PARA SALVAR FOTOS DO PICKING
     ####################################
     #
@@ -1660,11 +2009,19 @@ class InventoryService:
     #  As fotos somente chegam aqui quando o usuário
     #  confirma "REGISTRAR FOTOS".
     #
+    #  Ao alterar fotos já registradas, o frontend envia em
+    #  keep_photo_ids as fotos antigas que devem permanecer; as
+    #  demais fotos antigas do picking são excluídas do Odoo
+    #  (somente depois que as novas forem criadas).
+    #
+    #  O mesmo vale para as fotos do ponto de controle (quality.check):
+    #  keep_check_ids traz as que devem permanecer; nas demais que eram
+    #  exibidas no modal, o campo "picture" é limpo.
+    #
     ####################################
     @staticmethod
     def save_picking_photos(client, data):
-        if not data.photos:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Nenhuma foto foi enviada.")
+        is_edit = data.keep_photo_ids is not None
 
         picking_info = client.execute(
             "stock.picking",
@@ -1673,61 +2030,101 @@ class InventoryService:
             fields=["state", "picking_type_id", "x_studio_possui_beneficiamento"],
             limit=1,
         )
-        picking_data = picking_info[0] if picking_info else {}
+        if not picking_info:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Picking não encontrado.")
+        picking_data = picking_info[0]
+        if str(picking_data.get("state") or "").strip().lower() in ("done", "cancel"):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Não é possível alterar as fotos de um picking já validado.",
+            )
         required_photo_count = InventoryService.get_required_photo_count(picking_data)
 
-        valid_photos = [photo for photo in data.photos if photo]
-        if not valid_photos:
+        # Remove o prefixo "data:image/jpeg;base64," deixando somente o Base64.
+        new_photos = []
+        for photo in data.photos or []:
+            image_base64 = (photo or "").split(",", 1)[1] if "," in (photo or "") else (photo or "")
+            if image_base64:
+                new_photos.append(image_base64)
+
+        try:
+            existing_ids = []
+            existing_check_ids = []
+            if is_edit:
+                existing_pictures = client.execute(
+                    "stock.picking.picture",
+                    "search_read",
+                    [("picking_id", "=", data.picking_id)],
+                    fields=["id", "image"],
+                )
+                existing_ids = [picture["id"] for picture in existing_pictures]
+                # Mesmos pontos de controle exibidos no modal (list_picking_photos).
+                existing_check_ids = [
+                    check["id"]
+                    for check in InventoryService.list_quality_check_photos(
+                        client,
+                        data.picking_id,
+                        [picture["image"] for picture in existing_pictures if picture.get("image")],
+                    )
+                ]
+        except (KeyError, OSError, xmlrpc.client.Error) as error:
+            print("Erro ao consultar as fotos do picking:", error)
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Erro ao consultar as fotos no Odoo.") from error
+
+        keep_ids = [photo_id for photo_id in (data.keep_photo_ids or []) if photo_id in existing_ids]
+        remove_ids = [photo_id for photo_id in existing_ids if photo_id not in keep_ids]
+        keep_check_ids = [check_id for check_id in (data.keep_check_ids or []) if check_id in existing_check_ids]
+        clear_check_ids = [check_id for check_id in existing_check_ids if check_id not in keep_check_ids]
+
+        total_photos = len(keep_ids) + len(keep_check_ids) + len(new_photos)
+        if total_photos == 0:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Nenhuma foto válida foi enviada.")
 
-        if len(valid_photos) < required_photo_count:
+        if total_photos < required_photo_count:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=f"É necessário registrar pelo menos {required_photo_count} fotos.",
             )
 
+        # Primeiro registro de picking com beneficiamento: são exigidas 2
+        # fotos e a segunda é gravada em duplicidade (3 registros no Odoo).
         if (
-            required_photo_count == 2
+            not is_edit
+            and required_photo_count == 2
             and str(picking_data.get("state") or "").strip().lower() == "assigned"
             and int(picking_data.get("picking_type_id", [0])[0] if isinstance(picking_data.get("picking_type_id"), (list, tuple)) else picking_data.get("picking_type_id") or 0) == 137
             and picking_data.get("x_studio_possui_beneficiamento") in (True, 1, "1", "true", "True")
-            and len(valid_photos) == 2
+            and len(new_photos) == 2
         ):
-            valid_photos = [valid_photos[0], valid_photos[1], valid_photos[1]]
+            new_photos = [new_photos[0], new_photos[1], new_photos[1]]
 
         try:
             created_ids = []
-            for photo in valid_photos:
-                image_base64 = photo
-                # Remove o prefixo:
-                # data:image/jpeg;base64,...
-                # deixando somente o conteúdo Base64.
-                if "," in image_base64:
-                    image_base64 = image_base64.split(",", 1)[1]
-                if not image_base64:
-                    continue
+            for image_base64 in new_photos:
                 vals = {
                     "picking_id": data.picking_id,
                     "image": image_base64,
                 }
                 created_id = client.execute("stock.picking.picture", "create", [vals],)
                 created_ids.append(created_id)
-            if len(created_ids) < required_photo_count:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=f"É necessário registrar pelo menos {required_photo_count} fotos válidas.",
-                )
+
+            if remove_ids:
+                client.execute("stock.picking.picture", "unlink", remove_ids)
+
+            if clear_check_ids:
+                client.execute("quality.check", "write", clear_check_ids, {"picture": False})
+
             return {
                 "success": True,
                 "message": "Fotos registradas com sucesso.",
                 "picking_id": data.picking_id,
-                "photo_count": len(created_ids),
+                "photo_count": len(keep_ids) + len(keep_check_ids) + len(created_ids),
                 "photo_ids": created_ids,
+                "removed_photo_ids": remove_ids,
+                "cleared_check_ids": clear_check_ids,
             }
-        except HTTPException:
-            raise
         except (KeyError, OSError, xmlrpc.client.Error) as error:
-            print("Erro ao executar stock.picking.picture.create:", error)
+            print("Erro ao salvar stock.picking.picture:", error)
             raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Erro ao registrar as fotos no Odoo.") from error
 
     @staticmethod

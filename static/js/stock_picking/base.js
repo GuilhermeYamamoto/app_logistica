@@ -806,6 +806,7 @@
                 { label: "Nota fiscal", field: "nota_fiscal" },
                 { label: "Fornecedor", field: "fornecedor" },
                 { label: "Pedido de Compra", field: "pedido_compra" },
+                { label: "Código do produto", field: "codigo_produto" },
             ]
             : currentStage === "beneficiamento"
             ? [

@@ -96,8 +96,15 @@
         stopPrintButtonAttention(button);
         button.classList.remove("print-action-shaking");
     }
+    // Cada item: { id, source, src }. Fotos já registradas no Odoo têm id e
+    // source: "picture" (stock.picking.picture) ou "check" (campo picture do
+    // ponto de controle, quality.check). Foto nova tirada nesta sessão:
+    // id null.
     let photoSession = [];
     let photosSaving = false;
+    // true quando o modal foi aberto com fotos já registradas (alteração).
+    let editingPhotos = false;
+    let originalPhotoIds = [];
     let barcodeScanner = null;
     let barcodeScannerActive = false;
     let barcodeScannerPickingId = null;
@@ -201,9 +208,9 @@
         context.replacePrimaryActions([
             context.createAction({
                 className: "main-action photo-action",
-                label: picking.photosRegistered ? "FOTOS REGISTRADAS" : "FOTOS",
+                label: picking.photosRegistered ? "ALTERAR FOTOS" : "FOTOS",
                 icon: AppIcons.svg("camera"),
-                disabled: picking.photosRegistered,
+                disabled: Boolean(picking.validated),
                 onClick: () => openPhotoModal(picking),
             }),
         ]);
@@ -332,6 +339,11 @@
     }
 
     async function refreshRecords({ replaceRecords, showToast }) {
+        replaceRecords(await fetchRecords());
+        showToast("RECEBIMENTOS ATUALIZADOS");
+    }
+
+    async function fetchRecords() {
         const stageKey = document.body.dataset.stageKey;
         const response = await fetch(
             `/api/inventario/pickings/refresh/${encodeURIComponent(stageKey)}`,
@@ -344,8 +356,7 @@
         if (!response.ok || !Array.isArray(data?.records)) {
             throw new Error(data?.detail || "Não foi possível atualizar os recebimentos.");
         }
-        replaceRecords(data.records);
-        showToast("RECEBIMENTOS ATUALIZADOS");
+        return data.records;
     }
 
     function initializeQualityFeatures() {
@@ -520,14 +531,45 @@
         }
     }
 
-    function openPhotoModal(picking) {
-        if (picking.photosRegistered || inventory.isActionInProgress()) {
+    async function openPhotoModal(picking) {
+        if (picking.validated || inventory.isActionInProgress()) {
             return;
         }
         currentPhotoPickingId = picking.id;
         currentPhotoIndex = null;
         photoSession = [];
         photosSaving = false;
+        editingPhotos = false;
+        originalPhotoIds = [];
+
+        // Picking que já tem fotos: carrega as fotos registradas no Odoo
+        // para o usuário excluir/adicionar antes de validar.
+        if (picking.photosRegistered || Number(picking.photoCount || 0) > 0) {
+            try {
+                await inventory.runAction(async () => {
+                    const response = await fetch(
+                        `/api/inventario/pickings/${encodeURIComponent(picking.id)}/photos`,
+                        { headers: { Accept: "application/json" }, cache: "no-store" },
+                    );
+                    const data = await response.json().catch(() => null);
+                    if (!response.ok || !Array.isArray(data?.photos)) {
+                        throw new Error(data?.detail || "Não foi possível carregar as fotos registradas.");
+                    }
+                    photoSession = data.photos.map((photo) => ({
+                        id: photo.id,
+                        source: photo.source || "picture",
+                        src: photo.image,
+                    }));
+                    originalPhotoIds = photoSession.map((photo) => photo.id);
+                    editingPhotos = true;
+                });
+            } catch (error) {
+                console.error("Erro ao carregar fotos:", error);
+                inventory.showToast(error.message || "Não foi possível carregar as fotos registradas.", "!");
+                return;
+            }
+        }
+
         const info = document.getElementById("photoPickingInfo");
         if (info) {
             info.textContent = `${picking.pv} • ${picking.product}`;
@@ -557,7 +599,7 @@
 
         const reader = new FileReader();
         reader.addEventListener("load", () => {
-            photoSession.push(reader.result);
+            photoSession.push({ id: null, source: null, src: reader.result });
             currentPhotoIndex = null;
             updatePhotoInterface();
             inventory.showToast(`FOTO ${photoSession.length} ADICIONADA`);
@@ -583,7 +625,7 @@
             slot.className = "photo-slot";
             const preview = document.createElement("img");
             preview.className = "photo-preview";
-            preview.src = photo;
+            preview.src = photo.src;
             preview.alt = `Foto ${index + 1}`;
             const removeButton = document.createElement("button");
             removeButton.type = "button";
@@ -644,6 +686,23 @@
             return;
         }
 
+        const newPhotos = photoSession.filter((photo) => photo.id === null).map((photo) => photo.src);
+        const keepPhotoIds = photoSession
+            .filter((photo) => photo.id !== null && photo.source !== "check")
+            .map((photo) => photo.id);
+        const keepCheckIds = photoSession
+            .filter((photo) => photo.id !== null && photo.source === "check")
+            .map((photo) => photo.id);
+        if (
+            editingPhotos &&
+            newPhotos.length === 0 &&
+            keepPhotoIds.length + keepCheckIds.length === originalPhotoIds.length
+        ) {
+            window.AppUI.closeModal("photoModal");
+            inventory.showToast("NENHUMA ALTERAÇÃO NAS FOTOS");
+            return;
+        }
+
         photosSaving = true;
         const originalText = finishButton?.textContent;
         if (finishButton) {
@@ -657,20 +716,37 @@
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
                         picking_id: picking.id,
-                        photos: photoSession,
+                        photos: newPhotos,
+                        keep_photo_ids: editingPhotos ? keepPhotoIds : null,
+                        keep_check_ids: editingPhotos ? keepCheckIds : null,
                     }),
                 });
                 const data = await response.json().catch(() => ({}));
                 if (!response.ok) {
                     throw new Error(data.detail || "Não foi possível registrar as fotos.");
                 }
+                const savedPhotoCount = Number(data.photo_count ?? photoSession.length);
+                const wasEditing = editingPhotos;
                 picking.photosRegistered = true;
-                picking.photoCount = photoSession.length;
+                picking.photoCount = savedPhotoCount;
                 window.AppUI.closeModal("photoModal");
                 photoSession = [];
                 currentPhotoIndex = null;
-                inventory.render();
-                inventory.showToast(`${picking.photoCount} FOTOS REGISTRADAS COM SUCESSO`);
+                editingPhotos = false;
+                originalPhotoIds = [];
+
+                // Recarrega a lista para refletir o estado atual das fotos no Odoo.
+                try {
+                    inventory.replaceRecords(await fetchRecords());
+                } catch (refreshError) {
+                    console.warn("Fotos registradas, mas não foi possível atualizar a lista:", refreshError);
+                    inventory.render();
+                }
+                inventory.showToast(
+                    wasEditing
+                        ? "FOTOS ATUALIZADAS COM SUCESSO"
+                        : `${savedPhotoCount} FOTOS REGISTRADAS COM SUCESSO`,
+                );
             });
         } catch (error) {
             console.error("Erro ao registrar fotos:", error);
