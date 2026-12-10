@@ -60,7 +60,12 @@ class SavePickingPhotos(BaseModel):
     """Modelo para registrar as fotos de um picking."""
 
     picking_id: int
-    photos: list[str]
+    # Fotos novas (Base64) tiradas nesta sessão.
+    photos: list[str] = Field(default_factory=list)
+    # Ao alterar fotos já registradas: ids (stock.picking.picture) das
+    # fotos antigas que devem ser mantidas. As demais são excluídas.
+    # None = primeiro registro (nenhuma foto antiga é excluída).
+    keep_photo_ids: list[int] | None = None
 
 
 class BarcodeScan(BaseModel):

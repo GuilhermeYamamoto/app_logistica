@@ -607,7 +607,63 @@ class InventoryService:
 
             records.append(record)
 
+        if picking_type_id == 137:
+            records = InventoryService.group_stock_and_sale_records(records, moves_by_picking)
+
         return {"picking_type_id": picking_type_id, "records": records}
+
+    ####################################
+    #  AGRUPAR PICKINGS DE ESTOQUE E VENDA
+    ####################################
+    #
+    #  No recebimento qualidade, o mesmo produto pode chegar em dois
+    #  pickings: um para estoque (sem pedido de venda) e outro para
+    #  venda (com pedido de venda). Eles formam um par quando têm o
+    #  mesmo número de NF e os mesmos produtos.
+    #
+    #  Ordem final:
+    #    - pickings de estoque na ordem original (data), cada um
+    #      seguido logo abaixo pelo(s) picking(s) de venda do seu par;
+    #    - no final, os pickings de venda que não têm par de estoque.
+    #
+    ####################################
+    @staticmethod
+    def group_stock_and_sale_records(
+        records: List[Dict[str, Any]],
+        moves_by_picking: Dict[int, List[Dict[str, Any]]],
+    ) -> List[Dict[str, Any]]:
+        def pair_key(record: Dict[str, Any]):
+            product_ids = frozenset(
+                move["product_id"][0]
+                for move in moves_by_picking.get(record["id"], [])
+                if move.get("product_id")
+            )
+            if not record.get("nf_number") or not product_ids:
+                return None
+            return (str(record["nf_number"]), product_ids)
+
+        sales_by_key: Dict[Any, List[Dict[str, Any]]] = defaultdict(list)
+        for record in records:
+            key = pair_key(record)
+            if record.get("pedido_venda_id") and key is not None:
+                sales_by_key[key].append(record)
+
+        grouped: List[Dict[str, Any]] = []
+        placed_ids = set()
+        for record in records:
+            if record.get("pedido_venda_id"):
+                continue
+            grouped.append(record)
+            placed_ids.add(record["id"])
+            key = pair_key(record)
+            if key is None:
+                continue
+            for sale_record in sales_by_key.pop(key, []):
+                grouped.append(sale_record)
+                placed_ids.add(sale_record["id"])
+
+        grouped.extend(record for record in records if record["id"] not in placed_ids)
+        return grouped
 
     @staticmethod
     def list_ready_to_print_records(client: OdooClient) -> Dict[str, Any]:
@@ -1650,6 +1706,51 @@ class InventoryService:
 
 
     ####################################
+    #  MÉTODO PARA LISTAR FOTOS DO PICKING
+    ####################################
+    #
+    #  Retorna as fotos já registradas (stock.picking.picture) de um
+    #  picking, para que o usuário possa revisá-las, excluí-las ou
+    #  adicionar novas antes de validar.
+    #
+    ####################################
+    @staticmethod
+    def list_picking_photos(client, picking_id: int):
+        try:
+            pictures = client.execute(
+                "stock.picking.picture",
+                "search_read",
+                [("picking_id", "=", picking_id)],
+                fields=["id", "image"],
+                order="id asc",
+            )
+        except (KeyError, OSError, xmlrpc.client.Error) as error:
+            print("Erro ao consultar stock.picking.picture:", error)
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Erro ao consultar as fotos no Odoo.") from error
+
+        def to_data_url(image_base64: str) -> str:
+            # O Odoo guarda apenas o conteúdo Base64; identifica o tipo
+            # pela assinatura para montar a URL exibida no navegador.
+            if image_base64.startswith("iVBOR"):
+                mime = "image/png"
+            elif image_base64.startswith("R0lGOD"):
+                mime = "image/gif"
+            elif image_base64.startswith("UklGR"):
+                mime = "image/webp"
+            else:
+                mime = "image/jpeg"
+            return f"data:{mime};base64,{image_base64}"
+
+        return {
+            "picking_id": picking_id,
+            "photos": [
+                {"id": picture["id"], "image": to_data_url(picture["image"])}
+                for picture in pictures
+                if picture.get("image")
+            ],
+        }
+
+    ####################################
     #  MÉTODO PARA SALVAR FOTOS DO PICKING
     ####################################
     #
@@ -1660,11 +1761,15 @@ class InventoryService:
     #  As fotos somente chegam aqui quando o usuário
     #  confirma "REGISTRAR FOTOS".
     #
+    #  Ao alterar fotos já registradas, o frontend envia em
+    #  keep_photo_ids as fotos antigas que devem permanecer; as
+    #  demais fotos antigas do picking são excluídas do Odoo
+    #  (somente depois que as novas forem criadas).
+    #
     ####################################
     @staticmethod
     def save_picking_photos(client, data):
-        if not data.photos:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Nenhuma foto foi enviada.")
+        is_edit = data.keep_photo_ids is not None
 
         picking_info = client.execute(
             "stock.picking",
@@ -1673,61 +1778,83 @@ class InventoryService:
             fields=["state", "picking_type_id", "x_studio_possui_beneficiamento"],
             limit=1,
         )
-        picking_data = picking_info[0] if picking_info else {}
+        if not picking_info:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Picking não encontrado.")
+        picking_data = picking_info[0]
+        if str(picking_data.get("state") or "").strip().lower() in ("done", "cancel"):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Não é possível alterar as fotos de um picking já validado.",
+            )
         required_photo_count = InventoryService.get_required_photo_count(picking_data)
 
-        valid_photos = [photo for photo in data.photos if photo]
-        if not valid_photos:
+        # Remove o prefixo "data:image/jpeg;base64," deixando somente o Base64.
+        new_photos = []
+        for photo in data.photos or []:
+            image_base64 = (photo or "").split(",", 1)[1] if "," in (photo or "") else (photo or "")
+            if image_base64:
+                new_photos.append(image_base64)
+
+        try:
+            existing_ids = []
+            if is_edit:
+                existing_ids = client.execute(
+                    "stock.picking.picture",
+                    "search",
+                    [("picking_id", "=", data.picking_id)],
+                )
+        except (KeyError, OSError, xmlrpc.client.Error) as error:
+            print("Erro ao consultar stock.picking.picture:", error)
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Erro ao consultar as fotos no Odoo.") from error
+
+        keep_ids = [photo_id for photo_id in (data.keep_photo_ids or []) if photo_id in existing_ids]
+        remove_ids = [photo_id for photo_id in existing_ids if photo_id not in keep_ids]
+
+        total_photos = len(keep_ids) + len(new_photos)
+        if total_photos == 0:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Nenhuma foto válida foi enviada.")
 
-        if len(valid_photos) < required_photo_count:
+        if total_photos < required_photo_count:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=f"É necessário registrar pelo menos {required_photo_count} fotos.",
             )
 
+        # Primeiro registro de picking com beneficiamento: são exigidas 2
+        # fotos e a segunda é gravada em duplicidade (3 registros no Odoo).
         if (
-            required_photo_count == 2
+            not is_edit
+            and required_photo_count == 2
             and str(picking_data.get("state") or "").strip().lower() == "assigned"
             and int(picking_data.get("picking_type_id", [0])[0] if isinstance(picking_data.get("picking_type_id"), (list, tuple)) else picking_data.get("picking_type_id") or 0) == 137
             and picking_data.get("x_studio_possui_beneficiamento") in (True, 1, "1", "true", "True")
-            and len(valid_photos) == 2
+            and len(new_photos) == 2
         ):
-            valid_photos = [valid_photos[0], valid_photos[1], valid_photos[1]]
+            new_photos = [new_photos[0], new_photos[1], new_photos[1]]
 
         try:
             created_ids = []
-            for photo in valid_photos:
-                image_base64 = photo
-                # Remove o prefixo:
-                # data:image/jpeg;base64,...
-                # deixando somente o conteúdo Base64.
-                if "," in image_base64:
-                    image_base64 = image_base64.split(",", 1)[1]
-                if not image_base64:
-                    continue
+            for image_base64 in new_photos:
                 vals = {
                     "picking_id": data.picking_id,
                     "image": image_base64,
                 }
                 created_id = client.execute("stock.picking.picture", "create", [vals],)
                 created_ids.append(created_id)
-            if len(created_ids) < required_photo_count:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=f"É necessário registrar pelo menos {required_photo_count} fotos válidas.",
-                )
+
+            if remove_ids:
+                client.execute("stock.picking.picture", "unlink", remove_ids)
+
             return {
                 "success": True,
                 "message": "Fotos registradas com sucesso.",
                 "picking_id": data.picking_id,
-                "photo_count": len(created_ids),
+                "photo_count": len(keep_ids) + len(created_ids),
                 "photo_ids": created_ids,
+                "removed_photo_ids": remove_ids,
             }
-        except HTTPException:
-            raise
         except (KeyError, OSError, xmlrpc.client.Error) as error:
-            print("Erro ao executar stock.picking.picture.create:", error)
+            print("Erro ao salvar stock.picking.picture:", error)
             raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Erro ao registrar as fotos no Odoo.") from error
 
     @staticmethod

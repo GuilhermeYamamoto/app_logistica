@@ -147,6 +147,7 @@ def buscar_registros_inventario(
         "pedido_compra",
         "pedido_venda",
         "cliente",
+        "codigo_produto",
     }
 
     if campo not in campos_permitidos:
@@ -197,6 +198,11 @@ def buscar_registros_inventario(
 
         elif campo == "pedido_venda":
             valor = registro.get("pedido_venda_name")
+
+        elif campo == "codigo_produto":
+            # O nome do produto vem do Odoo com o código interno,
+            # exemplo: "[ABC123] PARAFUSO SEXTAVADO".
+            valor = registro.get("product")
 
         else:  # cliente
             valor = (
@@ -596,6 +602,16 @@ def save_picking_photos(data: SavePickingPhotos = Body(...), client=Depends(get_
     """
 
     return InventoryService.save_picking_photos(client,data,)
+
+
+@router.get("/api/inventario/pickings/{picking_id}/photos")
+def list_picking_photos(picking_id: int, client=Depends(get_odoo_client)):
+    """
+    Lista as fotos já registradas de um picking, para permitir alterá-las
+    antes da validação.
+    """
+
+    return InventoryService.list_picking_photos(client, picking_id)
 
 @router.post("/api/inventario/batches/{batch_id}/canhoto")
 def save_batch_canhoto(
