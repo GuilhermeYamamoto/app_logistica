@@ -70,6 +70,7 @@
                                     <th scope="col">Nr. Pedido</th>
                                     <th scope="col">Emissão</th>
                                     <th scope="col">Entrega</th>
+                                    <th scope="col">Transportadora</th>
                                     <th scope="col">Cliente</th>
                                     <th scope="col" class="numeric">Peso (kg)</th>
                                     <th scope="col" class="numeric">Itens</th>
@@ -98,6 +99,11 @@
                                                 <span class="delivery-empty">Sem data</span>
                                             {% endif %}
                                         </td>
+                                        {% if order.carrier %}
+                                            <td class="order-carrier" title="{{ order.carrier }}">{{ order.carrier }}</td>
+                                        {% else %}
+                                            <td class="order-carrier delivery-empty">Sem transportadora</td>
+                                        {% endif %}
                                         <td class="order-partner" title="{{ order.partner }}">{{ order.partner }}</td>
                                         <td class="numeric">{{ order.peso | numero_br(3) }}</td>
                                         <td class="numeric">{{ order.quantidade_itens }}</td>
