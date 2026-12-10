@@ -153,6 +153,12 @@ html[data-theme="dark"] {
     font-weight: 900;
 }
 
+.orders-table .order-carrier {
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 .orders-table .order-partner {
     max-width: 380px;
     overflow: hidden;
@@ -307,7 +313,7 @@ html[data-theme="dark"] {
 
 .orders-layout.is-split .orders-pane-main .orders-table th,
 .orders-layout.is-split .orders-pane-main .orders-table td {
-    padding: 8px 9px;
+    padding: 8px 7px;
 }
 
 .orders-layout.is-split .orders-pane-main .delivery-badge {
@@ -315,8 +321,17 @@ html[data-theme="dark"] {
     font-size: 12px;
 }
 
+.orders-layout.is-split .orders-pane-main .orders-table th {
+    font-size: 11px;
+    letter-spacing: .02em;
+}
+
+.orders-layout.is-split .orders-table .order-carrier {
+    max-width: 96px;
+}
+
 .orders-layout.is-split .orders-table .order-partner {
-    max-width: 140px;
+    max-width: 112px;
 }
 
 /* Linhas da lista de pedidos são clicáveis. */

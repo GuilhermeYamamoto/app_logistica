@@ -32,6 +32,7 @@ class AcompanhamentoPedidosService:
         "date_order",
         "data_entrega",
         "partner_id",
+        "carrier_id",
         "l10n_br_peso_total",
     ]
 
@@ -225,6 +226,8 @@ class AcompanhamentoPedidosService:
                 "data_entrega": fmt._format_date(order.get("data_entrega")),
                 "delivery_status": fmt._delivery_status(order.get("data_entrega")),
                 "partner": order["partner_id"][1] if order.get("partner_id") else "",
+                # Transportadora: carrier_id do pedido (delivery.carrier).
+                "carrier": order["carrier_id"][1] if order.get("carrier_id") else "",
                 "peso": order.get("l10n_br_peso_total") or 0.0,
                 "quantidade_itens": line_counts.get(order["id"], 0),
             }
