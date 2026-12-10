@@ -181,21 +181,16 @@ class InventoryService:
                 elif picking_type_id == 1390: # Etapa criada apenas para diferenciar a conferencia da expedicao da armazenagem, que no Odoo são realizadas no mesmo picking_type_id (139)
                     pickings = client.execute("stock.picking", "search_read", [("picking_type_id", "=", 139), ("state", "in", ["assigned"]), ("x_studio_local_definido", "=", False)], fields=["name", "origin", "partner_id", "state", "scheduled_date", "move_ids_without_package", "move_line_ids_without_package", "fotos_count", "pedido_compra_id", "pedido_venda_id", "parent_dfe_nfe_infnfe_ide_nnf", "user_id", "tag_ids","x_studio_local_do_material", "carrier_id"], order="scheduled_date asc, id asc")
 
-            # Recebimento qualidade: conta as fotos direto no modelo
-            # stock.picking.picture. Assim as fotos que o Odoo replica para o
-            # outro picking do mesmo produto também liberam a validação, mesmo
-            # que não apareçam no campo fotos_count.
+            # Recebimento qualidade: conta as fotos direto no Odoo (ponto de
+            # controle + stock.picking.picture). Assim as fotos que o Odoo
+            # replica para o outro picking do mesmo produto também liberam a
+            # validação, mesmo que não apareçam no campo fotos_count.
             picture_counts: Dict[int, int] = defaultdict(int)
             if picking_type_id == 137 and pickings:
-                pictures = client.execute(
-                    "stock.picking.picture",
-                    "search_read",
-                    [("picking_id", "in", [picking["id"] for picking in pickings])],
-                    fields=["picking_id"],
+                picture_counts = InventoryService.count_quality_photos(
+                    client,
+                    [picking["id"] for picking in pickings],
                 )
-                for picture in pictures:
-                    if picture.get("picking_id"):
-                        picture_counts[picture["picking_id"][0]] += 1
 
             batch_ids = list({
                 picking["batch_id"][0]
@@ -630,6 +625,70 @@ class InventoryService:
             records = InventoryService.group_stock_and_sale_records(records, moves_by_picking)
 
         return {"picking_type_id": picking_type_id, "records": records}
+
+    ####################################
+    #  CONTAR FOTOS DO RECEBIMENTO QUALIDADE
+    ####################################
+    #
+    #  Quando o Odoo replica as fotos para o outro picking do mesmo
+    #  produto, ele grava as 3 primeiras no ponto de controle
+    #  (quality.check, campos image1_quality_point, image2_..., ...) e o
+    #  excedente em stock.picking.picture. Por isso a contagem soma:
+    #    - os campos de imagem preenchidos nos pontos de controle do picking;
+    #    - os registros de stock.picking.picture do picking.
+    #
+    #  Os campos de imagem do ponto de controle são descobertos pelo nome
+    #  (imageN_quality_point), para não depender de nomes fixos.
+    #  Uma falha nessa consulta não impede a listagem dos pickings.
+    #
+    ####################################
+    QUALITY_CHECK_IMAGE_FIELD = re.compile(r"^image\d+_quality_point$")
+
+    @staticmethod
+    def count_quality_photos(client, picking_ids: List[int]) -> Dict[int, int]:
+        counts: Dict[int, int] = defaultdict(int)
+        if not picking_ids:
+            return counts
+
+        try:
+            pictures = client.execute(
+                "stock.picking.picture",
+                "search_read",
+                [("picking_id", "in", picking_ids)],
+                fields=["picking_id"],
+            )
+            for picture in pictures:
+                if picture.get("picking_id"):
+                    counts[picture["picking_id"][0]] += 1
+        except (KeyError, OSError, xmlrpc.client.Error) as error:
+            print("Erro ao contar stock.picking.picture:", error)
+
+        try:
+            check_fields = client.execute(
+                "quality.check",
+                "fields_get",
+                attributes=["type"],
+            )
+            image_fields = [
+                name
+                for name, info in check_fields.items()
+                if InventoryService.QUALITY_CHECK_IMAGE_FIELD.match(name)
+                and info.get("type") in ("binary", "image")
+            ]
+            for field_name in image_fields:
+                checks = client.execute(
+                    "quality.check",
+                    "search_read",
+                    [("picking_id", "in", picking_ids), (field_name, "!=", False)],
+                    fields=["picking_id"],
+                )
+                for check in checks:
+                    if check.get("picking_id"):
+                        counts[check["picking_id"][0]] += 1
+        except (KeyError, OSError, xmlrpc.client.Error) as error:
+            print("Erro ao contar fotos do ponto de controle (quality.check):", error)
+
+        return counts
 
     ####################################
     #  AGRUPAR PICKINGS DO MESMO PRODUTO
