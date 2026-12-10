@@ -96,8 +96,10 @@
         stopPrintButtonAttention(button);
         button.classList.remove("print-action-shaking");
     }
-    // Cada item: { id, src }. id é o registro stock.picking.picture no Odoo
-    // (fotos já registradas) ou null (foto nova tirada nesta sessão).
+    // Cada item: { id, source, src }. Fotos já registradas no Odoo têm id e
+    // source: "picture" (stock.picking.picture) ou "check" (campo picture do
+    // ponto de controle, quality.check). Foto nova tirada nesta sessão:
+    // id null.
     let photoSession = [];
     let photosSaving = false;
     // true quando o modal foi aberto com fotos já registradas (alteração).
@@ -553,7 +555,11 @@
                     if (!response.ok || !Array.isArray(data?.photos)) {
                         throw new Error(data?.detail || "Não foi possível carregar as fotos registradas.");
                     }
-                    photoSession = data.photos.map((photo) => ({ id: photo.id, src: photo.image }));
+                    photoSession = data.photos.map((photo) => ({
+                        id: photo.id,
+                        source: photo.source || "picture",
+                        src: photo.image,
+                    }));
                     originalPhotoIds = photoSession.map((photo) => photo.id);
                     editingPhotos = true;
                 });
@@ -593,7 +599,7 @@
 
         const reader = new FileReader();
         reader.addEventListener("load", () => {
-            photoSession.push({ id: null, src: reader.result });
+            photoSession.push({ id: null, source: null, src: reader.result });
             currentPhotoIndex = null;
             updatePhotoInterface();
             inventory.showToast(`FOTO ${photoSession.length} ADICIONADA`);
@@ -681,8 +687,17 @@
         }
 
         const newPhotos = photoSession.filter((photo) => photo.id === null).map((photo) => photo.src);
-        const keepPhotoIds = photoSession.filter((photo) => photo.id !== null).map((photo) => photo.id);
-        if (editingPhotos && newPhotos.length === 0 && keepPhotoIds.length === originalPhotoIds.length) {
+        const keepPhotoIds = photoSession
+            .filter((photo) => photo.id !== null && photo.source !== "check")
+            .map((photo) => photo.id);
+        const keepCheckIds = photoSession
+            .filter((photo) => photo.id !== null && photo.source === "check")
+            .map((photo) => photo.id);
+        if (
+            editingPhotos &&
+            newPhotos.length === 0 &&
+            keepPhotoIds.length + keepCheckIds.length === originalPhotoIds.length
+        ) {
             window.AppUI.closeModal("photoModal");
             inventory.showToast("NENHUMA ALTERAÇÃO NAS FOTOS");
             return;
@@ -703,6 +718,7 @@
                         picking_id: picking.id,
                         photos: newPhotos,
                         keep_photo_ids: editingPhotos ? keepPhotoIds : null,
+                        keep_check_ids: editingPhotos ? keepCheckIds : null,
                     }),
                 });
                 const data = await response.json().catch(() => ({}));

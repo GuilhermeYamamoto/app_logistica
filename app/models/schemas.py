@@ -66,6 +66,10 @@ class SavePickingPhotos(BaseModel):
     # fotos antigas que devem ser mantidas. As demais são excluídas.
     # None = primeiro registro (nenhuma foto antiga é excluída).
     keep_photo_ids: list[int] | None = None
+    # Ao alterar fotos já registradas: ids (quality.check) dos pontos de
+    # controle cujas fotos devem ser mantidas. Nos demais exibidos no
+    # modal, o campo "picture" é limpo.
+    keep_check_ids: list[int] | None = None
 
 
 class BarcodeScan(BaseModel):
