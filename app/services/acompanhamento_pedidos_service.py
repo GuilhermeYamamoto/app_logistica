@@ -435,8 +435,8 @@ class AcompanhamentoPedidosService:
             if not purchase_ids:
                 return {"purchase_orders": []}
 
-            # Número do pedido (name) e fornecedor (partner_id, índice [1]) do purchase.order.
-            purchases = client.execute("purchase.order", "read", purchase_ids, fields=["name", "partner_id"])
+            # Número (name), fornecedor (partner_id, índice [1]) e data de entrega (date_planned) do purchase.order.
+            purchases = client.execute("purchase.order", "read", purchase_ids, fields=["name", "partner_id", "date_planned"])
             tags_by_purchase = AcompanhamentoPedidosService._tags_by_purchase(client, purchase_ids, product_id)
 
             # Quantidade recebida do produto no recebimento de cada pedido de compra.
@@ -472,6 +472,8 @@ class AcompanhamentoPedidosService:
                     "id": purchase_id,
                     "name": purchases_by_id[purchase_id].get("name") or "",
                     "supplier": (purchases_by_id[purchase_id].get("partner_id") or [None, ""])[1],
+                    "delivery_date": AcompanhamentoPedidosService._format_date(purchases_by_id[purchase_id].get("date_planned")),
+                    "delivery_status": AcompanhamentoPedidosService._delivery_status(purchases_by_id[purchase_id].get("date_planned")),
                     "tags": tags_by_purchase.get(purchase_id, []),
                     # Posição do alerta de qualidade será implementada depois.
                     "quality_alert": "",

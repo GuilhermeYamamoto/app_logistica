@@ -268,6 +268,10 @@
             truck: '<path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/>',
             box: '<path d="M4 8l8-4 8 4-8 4-8-4z"/><path d="M4 8v8l8 4 8-4V8M12 12v8"/>',
             shield: '<path d="M12 3l8 3v6c0 4.5-3.4 7.8-8 9-4.6-1.2-8-4.5-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/>',
+            arrowDown: '<path d="M12 5v14M6 13l6 6 6-6"/>',
+            arrowUp: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+            check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+            stock: '<path d="M3 21V9l9-6 9 6v12"/><path d="M8 21v-6h8v6M12 7v6M9.5 10.5 12 13l2.5-2.5"/>',
         };
 
         function element(tag, className, text) {
@@ -281,8 +285,8 @@
             return node;
         }
 
-        function icon(name) {
-            const wrapper = element("span", `purchase-icon ${name}`);
+        function icon(name, className) {
+            const wrapper = element("span", className || `purchase-icon ${name}`);
             wrapper.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]}</svg>`;
             return wrapper;
         }
@@ -304,14 +308,15 @@
             return tile;
         }
 
-        function deliveryContent(item) {
-            if (!item.commitment_date) {
+        // Data de entrega do pedido de compra (date_planned), com as cores de prazo.
+        function deliveryContent(purchase) {
+            if (!purchase.delivery_date) {
                 return valueOrDash("", "purchase-value");
             }
-            return element("span", `delivery-badge ${item.delivery_status}`, item.commitment_date);
+            return element("span", `delivery-badge ${purchase.delivery_status}`, purchase.delivery_date);
         }
 
-        // Bloco do item (vale para todos os pedidos de compra): produto, unidade e datas.
+        // Bloco do item (vale para todos os pedidos de compra): produto, unidade e emissão.
         function renderItemBlock(item) {
             const block = element("section", "purchase-item");
 
@@ -326,27 +331,49 @@
             product.append(icon("box"), productText, unit);
 
             const dates = element("div", "purchase-dates");
-            dates.append(
-                iconTile("calendar", "Emissão", selectedRow?.dataset.dateOrder || ""),
-                iconTile("truck", "Data de Entrega", deliveryContent(item)),
-            );
+            dates.appendChild(iconTile("calendar", "Emissão", selectedRow?.dataset.dateOrder || ""));
 
             block.append(product, dates);
             return block;
         }
 
-        // Recebimento: quantidade pedida x recebida, com barra de progresso.
-        function renderReceipt(item, purchase) {
+        // Compara o recebido com a quantidade do item: falta, sobra ou completo.
+        function receiptBalance(item, purchase) {
             const quantity = Number(item.quantity) || 0;
             const received = Number(purchase.received_quantity) || 0;
-            const percent = quantity > 0 ? Math.round((received / quantity) * 100) : 0;
-            const state = received <= 0 ? "is-empty" : received >= quantity ? "is-complete" : "is-partial";
+            const difference = Math.round((received - quantity) * 1000) / 1000;
+            const state = difference < 0 ? "is-missing" : difference > 0 ? "is-surplus" : "is-complete";
             const unit = item.uom ? ` ${item.uom}` : "";
+            return { quantity, received, difference, state, unit };
+        }
 
-            const receipt = element("div", `purchase-receipt ${state}`);
+        // Saldo do recebimento: seta para baixo (faltando) ou para cima (sobrando).
+        function renderBalance(balance) {
+            const wrapper = element("div", "purchase-balance");
+            if (balance.state === "is-complete") {
+                wrapper.append(icon("check", "purchase-balance-icon"), element("strong", "purchase-balance-value", "Completo"));
+                return wrapper;
+            }
+            const missing = balance.state === "is-missing";
+            wrapper.append(
+                icon(missing ? "arrowDown" : "arrowUp", "purchase-balance-icon"),
+                element("strong", "purchase-balance-value", `${formatQuantity(Math.abs(balance.difference))}${balance.unit}`),
+                element("span", "purchase-balance-text", missing ? "faltando" : "sobrando"),
+            );
+            wrapper.setAttribute(
+                "aria-label",
+                `${formatQuantity(Math.abs(balance.difference))}${balance.unit} ${missing ? "faltando" : "sobrando"}`,
+            );
+            return wrapper;
+        }
+
+        // Recebimento: quantidade pedida x recebida, com barra de progresso e saldo.
+        function renderReceipt(balance) {
+            const percent = balance.quantity > 0 ? Math.round((balance.received / balance.quantity) * 100) : 0;
+            const receipt = element("div", `purchase-receipt ${balance.state}`);
 
             const head = element("div", "purchase-receipt-head");
-            head.append(element("span", "purchase-label", "Recebimento"), element("strong", "purchase-percent", `${percent}%`));
+            head.append(element("span", "purchase-label", "Recebimento"), renderBalance(balance));
 
             const bar = element("div", "purchase-progress");
             const fill = element("span", "purchase-progress-fill");
@@ -354,9 +381,9 @@
             bar.appendChild(fill);
 
             const stats = element("div", "purchase-stats");
-            [["Quantidade", quantity], ["Quantidade Recebida", received]].forEach(([label, value]) => {
+            [["Quantidade", balance.quantity], ["Quantidade Recebida", balance.received]].forEach(([label, value]) => {
                 const stat = element("div", "purchase-stat");
-                stat.append(element("span", "purchase-label", label), element("strong", "purchase-value", `${formatQuantity(value)}${unit}`));
+                stat.append(element("span", "purchase-label", label), element("strong", "purchase-value", `${formatQuantity(value)}${balance.unit}`));
                 stats.appendChild(stat);
             });
 
@@ -364,7 +391,20 @@
             return receipt;
         }
 
-        // Cartão de um pedido de compra: número e posição, recebimento e alerta de qualidade.
+        // Aviso de que a quantidade recebida a mais deve ir para o estoque.
+        function renderStockAlert(balance) {
+            const alert = element("div", "purchase-stock-alert");
+            alert.setAttribute("role", "status");
+            const text = element("div", "purchase-stock-alert-text");
+            text.append(
+                element("strong", "", "Quantidade para o estoque"),
+                element("span", "", `${formatQuantity(balance.difference)}${balance.unit} recebidos a mais devem ir para o estoque.`),
+            );
+            alert.append(icon("stock", "purchase-stock-alert-icon"), text);
+            return alert;
+        }
+
+        // Cartão de um pedido de compra: número e posição, entrega, alerta de qualidade e recebimento.
         function renderPurchaseCard(item, purchase, index) {
             const card = element("section", "purchase-card");
             card.style.setProperty("--i", index + 1);
@@ -390,11 +430,18 @@
             position.appendChild(tags);
             head.append(number, position);
 
-            card.append(
-                head,
-                renderReceipt(item, purchase),
+            const tiles = element("div", "purchase-dates");
+            tiles.append(
+                iconTile("truck", "Data de Entrega", deliveryContent(purchase)),
                 iconTile("shield", "Posição do Alerta de Qualidade", purchase.quality_alert),
             );
+
+            const balance = receiptBalance(item, purchase);
+            card.append(head);
+            if (balance.state === "is-surplus") {
+                card.appendChild(renderStockAlert(balance));
+            }
+            card.append(tiles, renderReceipt(balance));
             return card;
         }
 

@@ -19,6 +19,10 @@
     --orders-skeleton: #e4def4;
     --orders-skeleton-shine: #f6f3fd;
     --split-duration: .6s;
+    --orders-balance-missing: #dc2626;
+    --orders-balance-surplus: #059669;
+    --orders-balance-ok: #059669;
+    --orders-stock-alert-background: #e7f8ef;
 }
 
 html[data-theme="dark"] {
@@ -32,6 +36,10 @@ html[data-theme="dark"] {
     --orders-detail-shadow: rgba(0, 0, 0, .6);
     --orders-skeleton: #2b3d5a;
     --orders-skeleton-shine: #3a4f70;
+    --orders-balance-missing: #f87171;
+    --orders-balance-surplus: #34d399;
+    --orders-balance-ok: #34d399;
+    --orders-stock-alert-background: rgba(52, 211, 153, .12);
 }
 
 /* =========================================================
@@ -736,7 +744,7 @@ html[data-theme="dark"] {
 
 .purchase-dates {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
     gap: 10px;
 }
 
@@ -851,14 +859,56 @@ html[data-theme="dark"] {
 
 .purchase-receipt-head {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
+    gap: 12px;
 }
 
-.purchase-percent {
-    color: var(--text);
+/* Saldo do recebimento: vermelho forte com seta para baixo (faltando),
+   verde forte com seta para cima (sobrando). */
+.purchase-balance {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--orders-balance-ok);
+}
+
+.purchase-balance-icon {
+    display: flex;
+    width: 26px;
+    height: 26px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    background: currentColor;
+}
+
+.purchase-balance-icon svg {
+    width: 17px;
+    height: 17px;
+    color: #ffffff;
+    stroke-width: 3;
+}
+
+.purchase-balance-value {
     font-size: 20px;
     font-weight: 900;
+    font-variant-numeric: tabular-nums;
+}
+
+.purchase-balance-text {
+    font-size: 12px;
+    font-weight: 900;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.purchase-receipt.is-missing .purchase-balance {
+    color: var(--orders-balance-missing);
+}
+
+.purchase-receipt.is-surplus .purchase-balance {
+    color: var(--orders-balance-surplus);
 }
 
 .purchase-progress {
@@ -873,24 +923,73 @@ html[data-theme="dark"] {
     width: var(--progress, 0%);
     height: 100%;
     border-radius: inherit;
-    background: var(--grad-orange);
+    background: var(--grad-green);
     animation: purchase-progress-in .9s var(--hw-ease) .2s both;
 }
 
-.purchase-receipt.is-complete .purchase-progress-fill {
+.purchase-receipt.is-missing .purchase-progress-fill {
+    background: var(--grad-red);
+}
+
+/* Aviso de quantidade recebida a mais, que deve ir para o estoque. */
+.purchase-stock-alert {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--orders-balance-surplus);
+    border-radius: 14px;
+    background: var(--orders-stock-alert-background);
+    color: var(--orders-balance-surplus);
+    animation: purchase-stock-pulse 2.4s ease-in-out infinite;
+}
+
+.purchase-stock-alert-icon {
+    display: flex;
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
     background: var(--grad-green);
+    box-shadow: 0 6px 14px rgba(5, 150, 105, .3);
+    color: #ffffff;
 }
 
-.purchase-receipt.is-complete .purchase-percent {
-    color: var(--green);
+.purchase-stock-alert-icon svg {
+    width: 21px;
+    height: 21px;
 }
 
-.purchase-receipt.is-partial .purchase-percent {
-    color: var(--orange);
+.purchase-stock-alert-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
 }
 
-.purchase-receipt.is-empty .purchase-percent {
-    color: var(--muted);
+.purchase-stock-alert-text strong {
+    font-size: 13px;
+    font-weight: 900;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.purchase-stock-alert-text span {
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 700;
+}
+
+@keyframes purchase-stock-pulse {
+    0%,
+    100% {
+        box-shadow: 0 0 0 0 rgba(5, 150, 105, 0);
+    }
+
+    50% {
+        box-shadow: 0 0 0 4px rgba(5, 150, 105, .18);
+    }
 }
 
 .purchase-stats {
@@ -955,7 +1054,8 @@ html[data-theme="dark"] {
     .summary-chip,
     .purchase-card,
     .purchase-item,
-    .purchase-progress-fill {
+    .purchase-progress-fill,
+    .purchase-stock-alert {
         animation: none !important;
         transition: none !important;
     }
