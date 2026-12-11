@@ -1749,24 +1749,6 @@ class InventoryService:
         }
 
     ####################################
-    #  MÉTODO PARA FILTRAR PICKING POR NF
-    ####################################
-    #
-    #  Consulta os pickings no Odoo utilizando o número da nota fiscal
-    #  informado como filtro.
-    #
-    #  Retorna os registros encontrados diretamente para a camada que
-    #  realizou a chamada do serviço.
-    #
-    ####################################
-    def filter_nf(client, nf_number):
-        try:
-            result = client.execute("stock.picking", "search_read", [("parent_dfe_nfe_infnfe_ide_nnf", "=", nf_number)])
-        except (KeyError, OSError, xmlrpc.client.Error) as error:
-            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=("Não foi possível consultar os pickings com a origem solicitada")) from error
-        return result
-
-    ####################################
     #  MÉTODO PARA LISTAR CAUSAS DE NÃO CONFORMIDADE
     ####################################
     #
@@ -1790,6 +1772,43 @@ class InventoryService:
             }
             for cause in causes
         ]
+
+    ####################################
+    #  PRODUTO DO PICKING PARA O ALERTA DE QUALIDADE
+    ####################################
+    def _get_picking_product_vals(client, picking_id):
+        """
+        Retorna o produto do picking nos campos do quality.alert
+        (product_id e product_tmpl_id), como o Odoo faz ao abrir o alerta
+        pelo picking: usa o produto do primeiro movimento.
+        """
+        try:
+            moves = client.execute(
+                "stock.move",
+                "search_read",
+                [("picking_id", "=", picking_id), ("product_id", "!=", False)],
+                fields=["product_id"],
+                order="id asc",
+                limit=1,
+            )
+            if not moves:
+                return {}
+
+            product_id = moves[0]["product_id"][0]
+            products = client.execute(
+                "product.product",
+                "read",
+                [product_id],
+                fields=["product_tmpl_id"],
+            )
+        except (KeyError, OSError, xmlrpc.client.Error) as error:
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Não foi possível consultar o produto do picking para o alerta de qualidade.") from error
+
+        vals = {"product_id": product_id}
+        product_tmpl = products[0].get("product_tmpl_id") if products else None
+        if product_tmpl:
+            vals["product_tmpl_id"] = product_tmpl[0]
+        return vals
 
     ####################################
     #  MÉTODO PARA CRIAR ALERTA DE QUALIDADE
@@ -1822,6 +1841,10 @@ class InventoryService:
             "encontrado_quality": quality_alert_data.encontrado_quality,
             "causas_qa_id": [(6, 0, quality_alert_data.causas_qa_id)],
         }
+
+        # O create via API não roda o preenchimento automático da tela do
+        # Odoo, então o produto do picking precisa ser enviado explicitamente.
+        vals.update(InventoryService._get_picking_product_vals(client, quality_alert_data.picking_id))
 
         for index in range(min(len(photos), 3)):
             photo = photos[index] or ""

@@ -507,6 +507,7 @@
         const details = createElement("div", "beneficiamento-card-details");
         [
             ["Fornecedor", record.supplier],
+            ["Pedido de Venda", record.saleOrderName],
             ["Picking de Origem", record.pickingName],
             ["Qtd Concluída / Demanda", formatQuantity(record)],
             ["Peso", formatNumber(record.weight, " kg")],

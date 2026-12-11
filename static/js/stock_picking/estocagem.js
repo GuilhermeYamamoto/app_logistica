@@ -671,6 +671,7 @@
     }
 
     inventory.configure({
+        showSalesOrder: true,
         enhanceCard,
         canEditQuantity: false,
         refreshRecords: async ({ replaceRecords, showToast }) => {

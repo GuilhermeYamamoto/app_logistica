@@ -63,14 +63,10 @@
                         `Picking ${picking.pv} conferido com sucesso!`,
                     );
 
-                    const remainingPickings = inventory
-                        .getRecords()
-                        .filter(
-                            (record) =>
-                                Number(record.id) !== Number(picking.id),
-                        );
-
-                    inventory.replaceRecords(remainingPickings);
+                    inventory.removeRecords(
+                        (record) =>
+                            Number(record.id) === Number(picking.id),
+                    );
                 });
             } catch (error) {
                 console.error(

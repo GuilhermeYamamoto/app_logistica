@@ -159,12 +159,19 @@
         validationSuccessMessage: () => "REGISTRO VALIDADO COM SUCESSO",
         validationText: (record) => `Deseja realmente validar o registro ${record.pv || record.reference}?`,
         canEditQuantity: false,
+        // Exibe o pedido de venda no card padrão (ver createCard).
+        showSalesOrder: false,
     };
 
+    // Lista completa da etapa e, em `records`, os registros visíveis com a
+    // pesquisa ativa aplicada. Os dois compartilham os mesmos objetos, então
+    // alterações feitas pelas etapas em um registro valem para ambos.
+    let stageRecords = [];
     let records = [];
-    // Pesquisa ativa de cada etapa (ver initializeSearch).
+    // Pesquisa ativa ({ field, term }). Fica em memória e é reaplicada a cada
+    // troca de lista; o sessionStorage serve apenas para recargas da página.
+    let activeSearch = null;
     const SEARCH_STORAGE_PREFIX = "app_logistica:pesquisaInventario:";
-    let searchController = null;
     let filter = "pendentes";
     let initialized = false;
     let actionInProgress = false;
@@ -197,15 +204,56 @@
     }
 
     function getRecord(recordId) {
-        return records.find((record) => Number(record.id) === Number(recordId));
+        return stageRecords.find((record) => Number(record.id) === Number(recordId));
     }
 
-    function replaceRecords(nextRecords, { renderRecords = true } = {}) {
-        if (!Array.isArray(nextRecords)) {
-            throw new TypeError("Os registros da etapa têm formato inválido.");
+    // Valor do registro comparado em cada campo da pesquisa.
+    function getSearchValue(record, field) {
+        // Exemplo de "client" no recebimento: "PO2392 - BELENUS".
+        const purchaseOrderParts = String(record.client || "").split(" - ");
+        const hasPurchaseOrderParts = purchaseOrderParts.length > 1;
+
+        switch (field) {
+            case "nota_fiscal":
+                return record.nf_number;
+            case "fornecedor":
+                // Beneficiamento: fornecedor da subcontratação.
+                if (record.supplier) {
+                    return record.supplier;
+                }
+                return hasPurchaseOrderParts
+                    ? purchaseOrderParts.slice(1).join(" - ")
+                    : record.client;
+            case "pedido_compra":
+                return hasPurchaseOrderParts ? purchaseOrderParts[0] : record.client;
+            case "pedido_venda":
+                // Beneficiamento traz o pedido de venda em "saleOrderName".
+                return record.pedido_venda_name || record.saleOrderName;
+            case "codigo_produto":
+                // O produto vem com o código interno: "[ABC123] PARAFUSO".
+                return record.product;
+            case "cliente":
+                return record.cliente || record.partner;
+            default:
+                return "";
+        }
+    }
+
+    function recordMatchesSearch(record) {
+        if (!activeSearch) {
+            return true;
         }
 
-        records = nextRecords.map((record) => options.normalizeRecord({ ...record }));
+        const term = activeSearch.term.trim().toLocaleLowerCase("pt-BR");
+        const value = String(getSearchValue(record, activeSearch.field) || "")
+            .toLocaleLowerCase("pt-BR");
+
+        return value.includes(term);
+    }
+
+    // Recalcula os registros visíveis a partir da lista completa da etapa.
+    function applyActiveSearch({ renderRecords = true } = {}) {
+        records = stageRecords.filter(recordMatchesSearch);
         options.onRecordsReplaced(records);
 
         if (initialized && renderRecords) {
@@ -213,6 +261,32 @@
         }
 
         return records;
+    }
+
+    // Recebe a lista completa e atualizada da etapa (ex.: vinda do servidor).
+    // A pesquisa ativa é reaplicada automaticamente.
+    function replaceRecords(nextRecords, { renderRecords = true } = {}) {
+        if (!Array.isArray(nextRecords)) {
+            throw new TypeError("Os registros da etapa têm formato inválido.");
+        }
+
+        stageRecords = nextRecords.map((record) => options.normalizeRecord({ ...record }));
+
+        return applyActiveSearch({ renderRecords });
+    }
+
+    // Retira registros da etapa (ex.: depois de validados) sem perder os que
+    // estão ocultos pela pesquisa ativa.
+    function removeRecords(shouldRemove, { renderRecords = true } = {}) {
+        stageRecords = stageRecords.filter((record) => !shouldRemove(record));
+
+        return applyActiveSearch({ renderRecords });
+    }
+
+    function setActiveSearch(search, { renderRecords = true } = {}) {
+        activeSearch = search;
+
+        return applyActiveSearch({ renderRecords });
     }
 
     function recordMatchesFilter(record) {
@@ -520,6 +594,27 @@
         main.append(
             identification,
             supplier,
+        );
+
+        // Pedido de venda do picking, para o usuário saber o número usado
+        // na pesquisa "Pedido de Venda". Segue o modelo de Fornecedor, numa
+        // coluna própria. Etapas que já o exibem de outra forma (ex.:
+        // agrupando por PV) não ativam a opção.
+        if (options.showSalesOrder) {
+            const salesOrder = createElement("div", "sales-order-info");
+            salesOrder.append(
+                createElement("strong", "", "Pedido de Venda"),
+                createElement(
+                    "h3",
+                    "",
+                    record.pedido_venda_name || "Sem pedido de venda",
+                ),
+            );
+            main.classList.add("picking-main--sales-order");
+            main.append(salesOrder);
+        }
+
+        main.append(
             quantity,
             product,
         );
@@ -809,23 +904,23 @@
                 { label: "Nota fiscal", field: "nota_fiscal" },
                 { label: "Fornecedor", field: "fornecedor" },
                 { label: "Pedido de Compra", field: "pedido_compra" },
+                { label: "Pedido de Venda", field: "pedido_venda" },
                 { label: "Código do produto", field: "codigo_produto" },
             ]
             : currentStage === "beneficiamento"
             ? [
                 { label: "Fornecedor", field: "fornecedor" },
+                { label: "Pedido de Venda", field: "pedido_venda" },
             ]
             : [
                 { label: "Pedido de Venda", field: "pedido_venda" },
                 { label: "Cliente", field: "cliente" },
             ];
 
-        // Guarda os registros originais para permitir limpar a pesquisa.
-        let originalRecords = records.map((record) => ({ ...record }));
+        const stageKey = document.body.dataset.stageKey || currentStage;
 
-        // A pesquisa ativa (campo + termo) fica guardada por etapa no
-        // sessionStorage para não se perder quando a tela recarrega, por
-        // exemplo depois de validar um picking.
+        // A pesquisa ativa (campo + termo) também fica guardada por etapa no
+        // sessionStorage para ser restaurada quando a página recarrega.
         const searchStorageKey = `${SEARCH_STORAGE_PREFIX}${currentStage}`;
 
         const saveActiveSearch = (field, term) => {
@@ -924,40 +1019,27 @@
             updateClearButton();
         };
 
-        // Busca no backend e mostra apenas os registros encontrados.
-        const fetchAndApplySearch = async (field, term) => {
-            const params = new URLSearchParams({
-                campo: field,
-                termo: term,
-            });
-
-            const url =
-                `/api/inventario/buscar/${encodeURIComponent(currentStage)}` +
-                `?${params.toString()}`;
-
-            const response = await fetch(url, {
-                headers: {
-                    Accept: "application/json",
+        // Lista completa e atualizada da etapa, para a pesquisa trazer também
+        // registros que chegaram depois de a página abrir.
+        const fetchStageRecords = async () => {
+            const response = await fetch(
+                `/api/inventario/pickings/refresh/${encodeURIComponent(stageKey)}`,
+                {
+                    headers: {
+                        Accept: "application/json",
+                    },
+                    cache: "no-store",
                 },
-                cache: "no-store",
-            });
+            );
 
             const data = await response.json().catch(() => null);
 
-            if (!response.ok) {
+            if (!response.ok || !Array.isArray(data?.records)) {
                 throw new Error(
                     data?.detail ||
-                    `Erro ao pesquisar registros (HTTP ${response.status}).`
+                    `Erro ao atualizar os registros (HTTP ${response.status}).`
                 );
             }
-
-            if (!data || !Array.isArray(data.records)) {
-                throw new Error(
-                    "A resposta da pesquisa não contém uma lista válida em 'records'."
-                );
-            }
-
-            replaceRecords(data.records);
 
             return data.records;
         };
@@ -982,28 +1064,39 @@
 
             const field = selectedSearchField;
 
-            try {
-                await runAction(async () => {
-                    const foundRecords = await fetchAndApplySearch(field, term);
+            await runAction(async () => {
+                let freshRecords = null;
 
-                    saveActiveSearch(field, term);
+                try {
+                    freshRecords = await fetchStageRecords();
+                } catch (error) {
+                    console.error("Erro ao atualizar registros para a pesquisa:", error);
+                }
 
-                    // Mantém o campo selecionado e fecha a caixa de filtros.
-                    updateSelectedOption();
-                    optionsPanel.classList.remove("is-visible");
+                activeSearch = { field, term };
+                saveActiveSearch(field, term);
 
-                    if (foundRecords.length === 0) {
-                        showToast("Nenhum picking encontrado para essa pesquisa.", "!");
-                    }
-                });
-            } catch (error) {
+                // Sem resposta do servidor, pesquisa na lista já carregada.
+                const foundRecords = freshRecords
+                    ? replaceRecords(freshRecords)
+                    : applyActiveSearch();
+
+                // Mantém o campo selecionado e fecha a caixa de filtros.
+                updateSelectedOption();
+                optionsPanel.classList.remove("is-visible");
+
+                if (!freshRecords) {
+                    showToast(
+                        "Não foi possível atualizar os registros; a pesquisa usou a lista atual.",
+                        "!",
+                    );
+                } else if (foundRecords.length === 0) {
+                    showToast("Nenhum picking encontrado para essa pesquisa.", "!");
+                }
+            }).catch((error) => {
                 console.error("Erro ao pesquisar registros:", error);
-
-                showToast(
-                    error.message || "Não foi possível buscar os registros.",
-                    "!"
-                );
-            }
+                showToast(error.message || "Não foi possível pesquisar os registros.", "!");
+            });
         };
 
         // Constrói os botões independentemente de o painel já existir no HTML.
@@ -1056,8 +1149,8 @@
             updateSelectedOption();
             updateSearchOptions();
 
-            // Restaura os registros carregados antes da pesquisa.
-            replaceRecords(originalRecords.map((record) => ({ ...record })));
+            // Volta a mostrar a lista completa (e atual) da etapa.
+            setActiveSearch(null);
 
             options.search.onClear?.();
             searchInput.focus();
@@ -1065,28 +1158,9 @@
 
         updateSearchOptions();
 
-        searchController = {
-            // Depois de a etapa recarregar seus registros: a lista nova passa a
-            // ser a base para limpar a pesquisa e o filtro ativo é reaplicado.
-            async reapply() {
-                originalRecords = records.map((record) => ({ ...record }));
-
-                const activeSearch = readActiveSearch();
-
-                if (activeSearch) {
-                    await fetchAndApplySearch(activeSearch.field, activeSearch.term);
-                }
-            },
-
-            // Um picking validado não deve voltar ao limpar a pesquisa.
-            forgetRecord(recordId) {
-                originalRecords = originalRecords.filter(
-                    (record) => Number(record.id) !== Number(recordId),
-                );
-            },
-        };
-
-        // Página recarregada com uma pesquisa ativa: refaz o filtro.
+        // Página recarregada com uma pesquisa ativa: a lista que veio com a
+        // página já é a atual, então basta filtrá-la (o render ocorre no
+        // final de initialize).
         const storedSearch = readActiveSearch();
 
         if (storedSearch) {
@@ -1094,27 +1168,13 @@
             selectedSearchField = storedSearch.field;
             updateSelectedOption();
             updateClearButton();
-            search();
-        }
-    }
-
-    // Reaplica a pesquisa ativa depois de a etapa recarregar seus registros.
-    // Não usa runAction porque costuma rodar dentro de uma ação em andamento.
-    async function reapplySearch() {
-        if (!searchController) {
-            return;
-        }
-
-        try {
-            await searchController.reapply();
-        } catch (error) {
-            console.error("Erro ao reaplicar a pesquisa:", error);
-            showToast(
-                "Os registros foram atualizados, mas não foi possível reaplicar a pesquisa.",
-                "!",
+            setActiveSearch(
+                { field: storedSearch.field, term: storedSearch.term },
+                { renderRecords: false },
             );
         }
     }
+
 
 
     async function runAction(operation) {
@@ -1193,21 +1253,17 @@
 
                 record.validated = true;
 
-                const remainingRecords = records.filter(
-                    (current) => Number(current.id) !== Number(record.id),
+                removeRecords(
+                    (current) => Number(current.id) === Number(record.id),
+                    { renderRecords: false },
                 );
-
-                if (remainingRecords.length !== records.length) {
-                    replaceRecords(remainingRecords, { renderRecords: false });
-                }
-
-                searchController?.forgetRecord(record.id);
 
                 window.AppUI.closeModal(
                     "validationModal",
                 );
 
                 if (typeof options.refreshRecords === "function") {
+                    // replaceRecords já reaplica a pesquisa ativa.
                     await options.refreshRecords({
                         getRecords: () => records,
                         replaceRecords,
@@ -1271,6 +1327,28 @@
         window.AppUI.openModal(
             "qualityModal",
         );
+    }
+
+    // O FastAPI devolve "detail" como texto ou, em erros de validação (422),
+    // como lista de objetos; sem isso a mensagem vira "[object Object]".
+    function formatErrorDetail(detail) {
+        if (Array.isArray(detail)) {
+            return detail
+                .map((item) => {
+                    const field = Array.isArray(item?.loc)
+                        ? item.loc[item.loc.length - 1]
+                        : "";
+                    const message = item?.msg || String(item);
+                    return field ? `${field}: ${message}` : message;
+                })
+                .join("; ");
+        }
+
+        if (detail && typeof detail === "object") {
+            return detail.message || JSON.stringify(detail);
+        }
+
+        return detail || "";
     }
 
     async function submitQualityAlert(event) {
@@ -1363,7 +1441,7 @@
 
                 if (!response.ok) {
                     throw new Error(
-                        data.detail ||
+                        formatErrorDetail(data.detail) ||
                         "Não foi possível registrar o alerta de qualidade.",
                     );
                 }
@@ -2381,6 +2459,7 @@
         openQuality,
         openValidation,
         registerPrintButtonAttention: startPrintButtonAttention,
+        removeRecords,
         render,
         replaceRecords,
         runAction,

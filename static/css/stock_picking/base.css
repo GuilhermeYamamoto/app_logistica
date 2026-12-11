@@ -594,6 +594,22 @@ body {
     gap: 34px;
 }
 
+/* Card com a coluna Pedido de Venda (ver showSalesOrder no base.js).
+   As media queries abaixo continuam valendo para tablet e celular. */
+.picking-main--sales-order {
+    /* Colunas iguais: o mesmo espaçamento entre todos os campos. */
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 24px;
+}
+
+/* Desktop menor: cinco colunas ficariam estreitas e quebrariam os títulos. */
+@media (max-width: 1199px) {
+    .picking-main--sales-order {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 34px;
+    }
+}
+
 .picking-identification strong {
     display: block;
     font-size: 24px;
@@ -620,14 +636,16 @@ body {
     font-size: 14px;
 }
 
-.client-info strong {
+.client-info strong,
+.sales-order-info strong {
     display: block;
     font-size: 17px;
     color: var(--muted);
     margin-bottom: 6px;
 }
 
-.client-info span {
+.client-info span,
+.sales-order-info span {
     color: var(--muted);
     font-size: 14px;
 }
@@ -1479,6 +1497,10 @@ html[data-theme="dark"] .quality-modal {
 @media (max-width: 1000px) {
     .picking-main {
         grid-template-columns: repeat(2, 1fr);
+    }
+
+    .picking-main--sales-order {
+        gap: 34px;
     }
 }
 
