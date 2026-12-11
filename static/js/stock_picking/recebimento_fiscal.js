@@ -59,6 +59,7 @@
     // Em andamento: quando a quantidade recebida ultrapassa 1 unidade, o registro entra no dashboard
     // correspondente, mas continua aparecendo na lista de pendentes.
     inventory.configure({
+        showSalesOrder: true,
         canEditQuantity: true,
         enhanceCard,
         beforeValidate,

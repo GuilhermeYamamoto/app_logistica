@@ -32,7 +32,6 @@
         }
 
         inventory.replaceRecords(data.records);
-        await inventory.reapplySearch();
     }
 
     function getPickingMoveLineId(picking, fallbackId = null) {
@@ -671,6 +670,7 @@
     }
 
     inventory.configure({
+        showSalesOrder: true,
         enhanceCard,
         canEditQuantity: false,
         refreshRecords: async ({ replaceRecords, showToast }) => {

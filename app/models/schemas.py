@@ -33,7 +33,8 @@ class QualityAlert(BaseModel):
     picking_id: int
     causas_qa_id: list[int] = []
     reprovacao: str
-    quantidade_nao_conforme: int
+    # Float: a quantidade recebida pode ser fracionada (ex.: KG).
+    quantidade_nao_conforme: float
     descricao_geral: str
     especificado_quality: str
     encontrado_quality: str

@@ -22,7 +22,6 @@
         ];
     }
 
-    let filteredPickingIds = null;
     let currentPhotoPickingId = null;
     let currentPhotoIndex = null;
 
@@ -360,62 +359,9 @@
     }
 
     function initializeQualityFeatures() {
-        setupSearch();
         setupPhotoControls();
         setupBarcodeScanner();
         setupPrintLabelModal();
-    }
-
-    function setupSearch() {
-        if (!window.AppUI?.initializeSearch) {
-            console.error("A interface compartilhada de pesquisa não foi carregada.");
-            return;
-        }
-
-        window.AppUI.initializeSearch({
-            canInteract: () => !inventory.isActionInProgress(),
-
-            onSearch: (term) => {
-                if (!term) {
-                    filteredPickingIds = null;
-                    inventory.render();
-                    return;
-                }
-
-                filterByNF(term);
-            },
-
-            onClear: () => {
-                filteredPickingIds = null;
-                inventory.render();
-            },
-        });
-    }
-
-    async function filterByNF(nfNumber) {
-        if (inventory.isActionInProgress()) {
-            return;
-        }
-        const clearSearch = document.getElementById("clearSearch");
-        try {
-            await inventory.runAction(async () => {
-                clearSearch?.style.setProperty("display", "block");
-                const response = await fetch(
-                    `/api/inventario/pickings?nf_number=${encodeURIComponent(nfNumber)}`,
-                );
-                const data = await response.json().catch(() => null);
-                if (!response.ok || !Array.isArray(data)) {
-                    throw new Error(data?.detail || "Não foi possível consultar a nota fiscal.");
-                }
-                filteredPickingIds = data.map((picking) => picking.id);
-                inventory.render();
-            });
-        } catch (error) {
-            console.error("Erro ao filtrar por NF:", error);
-            filteredPickingIds = [];
-            inventory.render();
-            inventory.showToast(error.message || "Não foi possível consultar a nota fiscal.", "!");
-        }
     }
 
     function setupPhotoControls() {
@@ -1450,6 +1396,7 @@
     }
 
     inventory.configure({
+        showSalesOrder: true,
         beforeValidate,
         enhanceCard,
         canEditQuantity: false, // Mantém o campo de quantidade somente visual, como na etapa de separação.
@@ -1458,9 +1405,6 @@
             : "PEDIDOS PENDENTES",
         getStatus: getPickingStatus,
         isInProgress: (picking) => !picking.validated && picking.photosRegistered,
-        matchesRecord: (picking) => (
-            filteredPickingIds === null || filteredPickingIds.includes(picking.id)
-        ),
         normalizeRecord,
         onInitialized: initializeQualityFeatures,
         refreshRecords,

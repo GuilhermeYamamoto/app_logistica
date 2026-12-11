@@ -309,10 +309,8 @@
 
                 window.AppUI.closeModal("deliveryConfirmModal");
                 window.AppUI.closeModal("deliveryCanhotoModal");
-                inventory.replaceRecords(
-                    inventory
-                        .getRecords()
-                        .filter((record) => Number(record.batch_id) !== Number(batchId)),
+                inventory.removeRecords(
+                    (record) => Number(record.batch_id) === Number(batchId),
                 );
                 inventory.showToast("Batch confirmado com sucesso.");
             });
