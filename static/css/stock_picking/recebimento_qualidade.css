@@ -455,6 +455,29 @@
     gap: 0;
 }
 
+/* Card com a coluna Pedido de Venda (base.css): Local e Embalagem seguem as
+   mesmas colunas e o mesmo espaçamento da linha de cima. No tablet e no
+   celular vale o layout acima. */
+/* Mesmos pontos de quebra do .picking-main--sales-order no base.css. */
+.picking-main--sales-order .secondary-info-row {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    column-gap: 24px;
+}
+
+@media (max-width: 1199px) {
+    .picking-main--sales-order .secondary-info-row {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        column-gap: 34px;
+    }
+}
+
+@media (max-width: 1000px) {
+    .picking-main--sales-order .secondary-info-row {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        column-gap: 0;
+    }
+}
+
 .local-box {
     display: flex;
     flex-direction: column;

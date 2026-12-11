@@ -9,6 +9,7 @@
     }
 
     inventory.configure({
+        showSalesOrder: true,
         //Adicionar chamada de funções aqui
     });
 }());

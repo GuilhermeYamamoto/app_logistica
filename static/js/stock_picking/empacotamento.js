@@ -452,7 +452,6 @@
                 await refreshRecords({
                     replaceRecords: inventory.replaceRecords,
                 });
-                await inventory.reapplySearch();
                 window.AppInventory.render();
             });
 
@@ -1125,23 +1124,13 @@
                             )
                         );
 
-                    const currentRecords =
-                        inventory.getRecords
-                            ? inventory.getRecords()
-                            : [];
-
-                    const remainingRecords =
-                        currentRecords.filter(
-                            (record) =>
-                                !finalizedPickingIds.has(
-                                    Number(record.id)
-                                )
-                        );
-
                     closeFinishModal();
 
-                    inventory.replaceRecords(
-                        remainingRecords
+                    inventory.removeRecords(
+                        (record) =>
+                            finalizedPickingIds.has(
+                                Number(record.id)
+                            )
                     );
 
                     inventory.showToast(
@@ -1606,7 +1595,6 @@
                     await refreshRecords({
                         replaceRecords: inventory.replaceRecords,
                     });
-                    await inventory.reapplySearch();
                     inventory.render();
 
                 } catch (error) {
