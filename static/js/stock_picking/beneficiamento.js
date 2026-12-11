@@ -1428,7 +1428,6 @@
     async function reloadAfterAction() {
         try {
             inventory.replaceRecords(await fetchRecords());
-            await inventory.reapplySearch();
         } catch (error) {
             console.error("Erro ao recarregar o beneficiamento:", error);
         }

@@ -32,7 +32,6 @@
         }
 
         inventory.replaceRecords(data.records);
-        await inventory.reapplySearch();
     }
 
     function getPickingMoveLineId(picking, fallbackId = null) {

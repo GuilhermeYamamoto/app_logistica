@@ -1270,7 +1270,6 @@
                         render,
                         showToast,
                     });
-                    await reapplySearch();
                 } else {
                     render();
                 }
@@ -2245,7 +2244,6 @@
                 render,
                 showToast,
             });
-            await reapplySearch();
         });
     }
 
@@ -2445,7 +2443,6 @@
     }
 
     window.AppInventory = Object.freeze({
-        reapplySearch,
         configure,
         getRecord,
         getRecords: () => records,
