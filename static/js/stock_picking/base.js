@@ -162,6 +162,9 @@
     };
 
     let records = [];
+    // Pesquisa ativa de cada etapa (ver initializeSearch).
+    const SEARCH_STORAGE_PREFIX = "app_logistica:pesquisaInventario:";
+    let searchController = null;
     let filter = "pendentes";
     let initialized = false;
     let actionInProgress = false;
@@ -818,7 +821,47 @@
             ];
 
         // Guarda os registros originais para permitir limpar a pesquisa.
-        const originalRecords = records.map((record) => ({ ...record }));
+        let originalRecords = records.map((record) => ({ ...record }));
+
+        // A pesquisa ativa (campo + termo) fica guardada por etapa no
+        // sessionStorage para não se perder quando a tela recarrega, por
+        // exemplo depois de validar um picking.
+        const searchStorageKey = `${SEARCH_STORAGE_PREFIX}${currentStage}`;
+
+        const saveActiveSearch = (field, term) => {
+            try {
+                window.sessionStorage.setItem(
+                    searchStorageKey,
+                    JSON.stringify({ field, term }),
+                );
+            } catch (error) {
+                console.warn("Não foi possível guardar a pesquisa na sessão:", error);
+            }
+        };
+
+        const readActiveSearch = () => {
+            try {
+                const stored = JSON.parse(
+                    window.sessionStorage.getItem(searchStorageKey),
+                );
+                const isValid =
+                    typeof stored?.term === "string" &&
+                    stored.term.trim() &&
+                    searchOptions.some(({ field }) => field === stored.field);
+
+                return isValid ? stored : null;
+            } catch (error) {
+                return null;
+            }
+        };
+
+        const forgetActiveSearch = () => {
+            try {
+                window.sessionStorage.removeItem(searchStorageKey);
+            } catch (error) {
+                console.warn("Não foi possível remover a pesquisa da sessão:", error);
+            }
+        };
 
         // Cria ou reutiliza o contêiner da pesquisa.
         let searchWrapper = searchArea.parentElement?.classList.contains(
@@ -881,6 +924,44 @@
             updateClearButton();
         };
 
+        // Busca no backend e mostra apenas os registros encontrados.
+        const fetchAndApplySearch = async (field, term) => {
+            const params = new URLSearchParams({
+                campo: field,
+                termo: term,
+            });
+
+            const url =
+                `/api/inventario/buscar/${encodeURIComponent(currentStage)}` +
+                `?${params.toString()}`;
+
+            const response = await fetch(url, {
+                headers: {
+                    Accept: "application/json",
+                },
+                cache: "no-store",
+            });
+
+            const data = await response.json().catch(() => null);
+
+            if (!response.ok) {
+                throw new Error(
+                    data?.detail ||
+                    `Erro ao pesquisar registros (HTTP ${response.status}).`
+                );
+            }
+
+            if (!data || !Array.isArray(data.records)) {
+                throw new Error(
+                    "A resposta da pesquisa não contém uma lista válida em 'records'."
+                );
+            }
+
+            replaceRecords(data.records);
+
+            return data.records;
+        };
+
         const search = async () => {
             if (actionInProgress) {
                 return;
@@ -899,46 +980,19 @@
                 return;
             }
 
-            const params = new URLSearchParams({
-                campo: selectedSearchField,
-                termo: term,
-            });
+            const field = selectedSearchField;
 
             try {
                 await runAction(async () => {
-                    const url =
-                        `/api/inventario/buscar/${encodeURIComponent(currentStage)}` +
-                        `?${params.toString()}`;
+                    const foundRecords = await fetchAndApplySearch(field, term);
 
-                    const response = await fetch(url, {
-                        headers: {
-                            Accept: "application/json",
-                        },
-                        cache: "no-store",
-                    });
-
-                    const data = await response.json().catch(() => null);
-
-                    if (!response.ok) {
-                        throw new Error(
-                            data?.detail ||
-                            `Erro ao pesquisar registros (HTTP ${response.status}).`
-                        );
-                    }
-
-                    if (!data || !Array.isArray(data.records)) {
-                        throw new Error(
-                            "A resposta da pesquisa não contém uma lista válida em 'records'."
-                        );
-                    }
-
-                    replaceRecords(data.records);
+                    saveActiveSearch(field, term);
 
                     // Mantém o campo selecionado e fecha a caixa de filtros.
                     updateSelectedOption();
                     optionsPanel.classList.remove("is-visible");
 
-                    if (data.records.length === 0) {
+                    if (foundRecords.length === 0) {
                         showToast("Nenhum picking encontrado para essa pesquisa.", "!");
                     }
                 });
@@ -997,6 +1051,7 @@
 
             searchInput.value = "";
             selectedSearchField = null;
+            forgetActiveSearch();
 
             updateSelectedOption();
             updateSearchOptions();
@@ -1009,6 +1064,56 @@
         });
 
         updateSearchOptions();
+
+        searchController = {
+            // Depois de a etapa recarregar seus registros: a lista nova passa a
+            // ser a base para limpar a pesquisa e o filtro ativo é reaplicado.
+            async reapply() {
+                originalRecords = records.map((record) => ({ ...record }));
+
+                const activeSearch = readActiveSearch();
+
+                if (activeSearch) {
+                    await fetchAndApplySearch(activeSearch.field, activeSearch.term);
+                }
+            },
+
+            // Um picking validado não deve voltar ao limpar a pesquisa.
+            forgetRecord(recordId) {
+                originalRecords = originalRecords.filter(
+                    (record) => Number(record.id) !== Number(recordId),
+                );
+            },
+        };
+
+        // Página recarregada com uma pesquisa ativa: refaz o filtro.
+        const storedSearch = readActiveSearch();
+
+        if (storedSearch) {
+            searchInput.value = storedSearch.term;
+            selectedSearchField = storedSearch.field;
+            updateSelectedOption();
+            updateClearButton();
+            search();
+        }
+    }
+
+    // Reaplica a pesquisa ativa depois de a etapa recarregar seus registros.
+    // Não usa runAction porque costuma rodar dentro de uma ação em andamento.
+    async function reapplySearch() {
+        if (!searchController) {
+            return;
+        }
+
+        try {
+            await searchController.reapply();
+        } catch (error) {
+            console.error("Erro ao reaplicar a pesquisa:", error);
+            showToast(
+                "Os registros foram atualizados, mas não foi possível reaplicar a pesquisa.",
+                "!",
+            );
+        }
     }
 
 
@@ -1096,6 +1201,8 @@
                     replaceRecords(remainingRecords, { renderRecords: false });
                 }
 
+                searchController?.forgetRecord(record.id);
+
                 window.AppUI.closeModal(
                     "validationModal",
                 );
@@ -1107,6 +1214,7 @@
                         render,
                         showToast,
                     });
+                    await reapplySearch();
                 } else {
                     render();
                 }
@@ -2059,6 +2167,7 @@
                 render,
                 showToast,
             });
+            await reapplySearch();
         });
     }
 
@@ -2258,6 +2367,7 @@
     }
 
     window.AppInventory = Object.freeze({
+        reapplySearch,
         configure,
         getRecord,
         getRecords: () => records,

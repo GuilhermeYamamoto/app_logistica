@@ -9,7 +9,7 @@ import logging
 import xmlrpc.client
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import HTTPException, status
 
@@ -32,6 +32,7 @@ class AcompanhamentoPedidosService:
         "date_order",
         "data_entrega",
         "partner_id",
+        "carrier_id",
         "l10n_br_peso_total",
     ]
 
@@ -79,12 +80,16 @@ class AcompanhamentoPedidosService:
         """
         return sorted({stage["picking_type_id"] for stage in InventoryService.get_inventory_stages()})
 
+    # Prioridade da situação do picking na escolha da etapa (menor vence).
+    STAGE_STATE_PRIORITY = {"assigned": 0, "confirmed": 1, "waiting": 2}
+
     @staticmethod
-    def _stage_name(picking: Dict[str, Any]) -> str:
+    def _stage_of(picking: Dict[str, Any]) -> Tuple[int, str]:
         """
-        Nome da etapa do inventário em que o picking aparece no aplicativo.
-        Separação (120) e Conferência Expedição (139) se dividem em duas etapas
-        no aplicativo, seguindo as mesmas regras do InventoryService.
+        Posição no fluxo e nome da etapa do inventário em que o picking aparece.
+        A posição segue a ordem das etapas do InventoryService; tipos fora do
+        aplicativo vão para o fim. Separação (120) e Conferência Expedição (139)
+        se dividem em duas etapas, seguindo as mesmas regras do InventoryService.
         """
         picking_type = picking.get("picking_type_id") or [0, ""]
         picking_type_id = picking_type[0]
@@ -94,8 +99,28 @@ class AcompanhamentoPedidosService:
         elif picking_type_id == 139 and not picking.get("x_studio_local_definido"):
             picking_type_id = 1390
 
-        stage_names = {stage["picking_type_id"]: stage["name"] for stage in InventoryService.get_inventory_stages()}
-        return stage_names.get(picking_type_id) or picking_type[1]
+        stages = InventoryService.get_inventory_stages()
+        for position, stage in enumerate(stages):
+            if stage["picking_type_id"] == picking_type_id:
+                return position, stage["name"]
+        return len(stages), picking_type[1]
+
+    @staticmethod
+    def _current_stage(candidates: List[Tuple[int, int, str, bool]]) -> Tuple[str, bool]:
+        """
+        Escolhe a única etapa em que o item está agora.
+
+        Cada picking em aberto do produto é um candidato (posição no fluxo,
+        prioridade da situação, nome, aguardando). Os pickings de um pedido formam
+        uma cadeia: as etapas seguintes ficam "waiting" até a anterior terminar.
+        Por isso o item está na etapa mais cedo do fluxo; em empate, vence o picking
+        pronto (assigned). O item fica marcado como "aguardando" quando o picking
+        escolhido ainda não está pronto.
+        """
+        if not candidates:
+            return "", False
+        _, _, name, waiting = min(candidates)
+        return name, waiting
 
     @staticmethod
     def _local_date(value: Any) -> Optional[date]:
@@ -201,6 +226,8 @@ class AcompanhamentoPedidosService:
                 "data_entrega": fmt._format_date(order.get("data_entrega")),
                 "delivery_status": fmt._delivery_status(order.get("data_entrega")),
                 "partner": order["partner_id"][1] if order.get("partner_id") else "",
+                # Transportadora: carrier_id do pedido (delivery.carrier).
+                "carrier": order["carrier_id"][1] if order.get("carrier_id") else "",
                 "peso": order.get("l10n_br_peso_total") or 0.0,
                 "quantidade_itens": line_counts.get(order["id"], 0),
             }
@@ -219,15 +246,13 @@ class AcompanhamentoPedidosService:
 
     @staticmethod
     def _empty_product_info() -> Dict[str, List[Any]]:
-        return {"stages": [], "waiting_stages": [], "suppliers": [], "lots": [], "purchases": []}
+        return {"stage_candidates": [], "suppliers": [], "lots": [], "purchases": []}
 
     @staticmethod
     def _picking_info_by_product(client: OdooClient, order_id: int) -> Dict[int, Dict[str, List[Any]]]:
         """
         Para cada produto do pedido, reúne:
-        - stages: etapas em que o produto está pendente (pickings prontos, "assigned",
-          que são os exibidos nas etapas do aplicativo);
-        - waiting_stages: etapas de pickings ainda aguardando (usadas quando não há pronto);
+        - stage_candidates: etapas dos pickings em aberto do produto (ver _current_stage);
         - suppliers: fornecedores dos pedidos de compra (pedido_compra_id) dos pickings;
         - lots: lotes das movimentações (stock.move.line) do produto;
         - purchases: ids dos pedidos de compra (pedido_compra_id) dos pickings.
@@ -267,10 +292,10 @@ class AcompanhamentoPedidosService:
             picking = pickings_by_id[move["picking_id"][0]]
             product_info = info[move["product_id"][0]]
 
-            if picking["state"] == "assigned":
-                product_info["stages"].append(AcompanhamentoPedidosService._stage_name(picking))
-            elif picking["state"] in AcompanhamentoPedidosService.OPEN_PICKING_STATES:
-                product_info["waiting_stages"].append(AcompanhamentoPedidosService._stage_name(picking))
+            state_priority = AcompanhamentoPedidosService.STAGE_STATE_PRIORITY.get(picking["state"])
+            if state_priority is not None:
+                position, name = AcompanhamentoPedidosService._stage_of(picking)
+                product_info["stage_candidates"].append((position, state_priority, name, picking["state"] != "assigned"))
 
             if picking.get("pedido_compra_id"):
                 product_info["suppliers"].append(suppliers_by_purchase.get(picking["pedido_compra_id"][0], ""))
@@ -316,14 +341,13 @@ class AcompanhamentoPedidosService:
             product = line.get("product_id")
             product_id = product[0] if product else None
             product_info = picking_info.get(product_id) or fmt._empty_product_info()
-            stage = fmt._join(product_info["stages"])
-            waiting = not stage and bool(product_info["waiting_stages"])
+            stage, waiting = fmt._current_stage(product_info["stage_candidates"])
 
             items.append(
                 {
                     "id": line["id"],
                     "order_name": line["order_id"][1] if line.get("order_id") else "",
-                    "stage": stage or fmt._join(product_info["waiting_stages"]),
+                    "stage": stage,
                     "stage_waiting": waiting,
                     "commitment_date": fmt._format_date(line.get("commitment_date")),
                     "delivery_status": fmt._delivery_status(line.get("commitment_date")),
@@ -414,8 +438,8 @@ class AcompanhamentoPedidosService:
             if not purchase_ids:
                 return {"purchase_orders": []}
 
-            # Número do pedido (name) e fornecedor (partner_id, índice [1]) do purchase.order.
-            purchases = client.execute("purchase.order", "read", purchase_ids, fields=["name", "partner_id"])
+            # Número (name), fornecedor (partner_id, índice [1]) e data de entrega (date_planned) do purchase.order.
+            purchases = client.execute("purchase.order", "read", purchase_ids, fields=["name", "partner_id", "date_planned"])
             tags_by_purchase = AcompanhamentoPedidosService._tags_by_purchase(client, purchase_ids, product_id)
 
             # Quantidade recebida do produto no recebimento de cada pedido de compra.
@@ -451,6 +475,8 @@ class AcompanhamentoPedidosService:
                     "id": purchase_id,
                     "name": purchases_by_id[purchase_id].get("name") or "",
                     "supplier": (purchases_by_id[purchase_id].get("partner_id") or [None, ""])[1],
+                    "delivery_date": AcompanhamentoPedidosService._format_date(purchases_by_id[purchase_id].get("date_planned")),
+                    "delivery_status": AcompanhamentoPedidosService._delivery_status(purchases_by_id[purchase_id].get("date_planned")),
                     "tags": tags_by_purchase.get(purchase_id, []),
                     # Posição do alerta de qualidade será implementada depois.
                     "quality_alert": "",
