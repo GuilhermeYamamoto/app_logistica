@@ -5,12 +5,16 @@ const loginButton = document.getElementById("loginButton");
 const loginMessage = document.getElementById("loginMessage");
 
 // Ao chegar no login (logout ou sessão expirada), descarta as etiquetas
-// marcadas como impressas na sessão anterior desta aba (ver stock_picking/base.js
+// marcadas como impressas e as pesquisas ativas na sessão anterior desta aba (ver stock_picking/base.js
 // e, para os lotes do beneficiamento, stock_picking/beneficiamento.js).
 try {
     sessionStorage.removeItem("app_logistica:etiquetasImpressas");
     sessionStorage.removeItem("app_logistica:beneficiamento:etiquetasImpressas");
     sessionStorage.removeItem("app_logistica:beneficiamento:relatoriosBaixados");
+    // Pesquisas ativas das etapas do inventário (uma chave por etapa).
+    Object.keys(sessionStorage)
+        .filter((key) => key.startsWith("app_logistica:pesquisaInventario:"))
+        .forEach((key) => sessionStorage.removeItem(key));
 } catch (error) {
     console.warn("Não foi possível limpar as etiquetas impressas da sessão:", error);
 }
