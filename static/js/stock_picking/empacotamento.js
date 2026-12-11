@@ -452,7 +452,6 @@
                 await refreshRecords({
                     replaceRecords: inventory.replaceRecords,
                 });
-                await inventory.reapplySearch();
                 window.AppInventory.render();
             });
 
@@ -1596,7 +1595,6 @@
                     await refreshRecords({
                         replaceRecords: inventory.replaceRecords,
                     });
-                    await inventory.reapplySearch();
                     inventory.render();
 
                 } catch (error) {

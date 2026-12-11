@@ -60,7 +60,6 @@
         );
         const records = await fetchStageRecords();
         inventory.replaceRecords(records);
-        await inventory.reapplySearch();
 
         document
             .querySelectorAll(".picking-card")
