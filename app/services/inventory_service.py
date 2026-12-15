@@ -17,6 +17,7 @@ class InventoryService:
     """Serviço responsável por lógica de inventário."""
 
     READY_TO_PRINT_STAGE_ID = 1480
+    PRE_SEPARACAO_STAGE_ID = 119
     # Marcador "ESTOQUE" dos pickings do recebimento qualidade.
     STOCK_TAG_ID = 35
 
@@ -251,6 +252,30 @@ class InventoryService:
                 for picking in pickings
                 if picking.get("pedido_venda_id")
             }
+
+            # Pré-separação: a data de entrega exibida é a do pedido de venda,
+            # e os PVs aparecem na ordem dessa data (sem data por último).
+            sale_delivery_dates: Dict[int, str] = {}
+            if picking_type_id == InventoryService.PRE_SEPARACAO_STAGE_ID and pedido_venda_ids:
+                sale_orders = client.execute(
+                    "sale.order",
+                    "search_read",
+                    [("id", "in", list(pedido_venda_ids))],
+                    fields=["data_entrega"],
+                )
+                sale_delivery_dates = {
+                    order["id"]: order["data_entrega"]
+                    for order in sale_orders
+                    if order.get("data_entrega")
+                }
+
+                def delivery_sort_key(picking: Dict[str, Any]):
+                    pedido_venda = picking.get("pedido_venda_id")
+                    delivery_date = sale_delivery_dates.get(pedido_venda[0]) if pedido_venda else None
+                    return (delivery_date is None, delivery_date or "")
+
+                pickings.sort(key=delivery_sort_key)
+
             total_counts_by_pv = defaultdict(int)
             conferido_counts_by_pv = defaultdict(int)
             stage_counts_by_pv = defaultdict(int)
@@ -521,6 +546,12 @@ class InventoryService:
                 ),
                 "x_studio_possui_beneficiamento": picking.get("x_studio_possui_beneficiamento", False),
                 "scheduledDate": picking["scheduled_date"],
+                # Data de entrega do pedido de venda (preenchida só na pré-separação).
+                "saleDeliveryDate": (
+                    sale_delivery_dates.get(picking["pedido_venda_id"][0])
+                    if picking.get("pedido_venda_id")
+                    else None
+                ),
                 "photoCount": photo_count,
                 "requiredPhotoCount": required_photo_count,
                 "photosRegistered": (
