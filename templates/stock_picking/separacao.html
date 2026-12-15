@@ -3,6 +3,7 @@
 {% block title %}Separação{% endblock %}
 
 {% block inventory_head %}
+    <link rel="stylesheet" href="{{ url_for('static', path='css/stock_picking/barcode_scanner.css') }}?v={{ static_asset_version('css/stock_picking/barcode_scanner.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', path='css/stock_picking/separacao.css') }}?v={{ static_asset_version('css/stock_picking/separacao.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', path='css/loading/separacao.css') }}?v={{ static_asset_version('css/loading/separacao.css') }}">
 {% endblock %}
@@ -12,6 +13,8 @@
 {% endblock %}
 
 {% block inventory_modals %}
+    {% include "stock_picking/barcode_scanner_modal.html" %}
+
     <div id="conferenciaSeparacaoModal" class="modal-overlay hidden" role="dialog" aria-modal="true">
         <div class="modal action-modal conferencia-separacao-modal">
             <div class="modal-header">

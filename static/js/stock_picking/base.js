@@ -22,6 +22,10 @@
         scan: '<path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><path d="M8 9v6M12 9v6M16 9v6"/>',
         user: '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.8 20c1-3.7 3.8-5.6 7.2-5.6s6.2 1.9 7.2 5.6"/>',
         search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
+        barcode: '<path d="M4 6v12M7.5 6v12M11 6v12M14 6v12M17 6v12M20 6v12"/>',
+        receipt: '<path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2z"/><path d="M9 8.5h6M9 12.5h6"/>',
+        truck: '<path d="M3 6h11v10H3zM14 10h4l3 3v3h-7z"/><circle cx="7.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
+        cart: '<path d="M3 4.5h2.5l2 10.5h10l2-7.5H6.3"/><circle cx="9" cy="19" r="1.5"/><circle cx="16.5" cy="19" r="1.5"/>',
         back: '<path d="M14.5 6L8.5 12l6 6"/>',
         send: '<path d="M12 19V5M6 11l6-6 6 6"/>',
         circleCheck: '<circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16 9.5"/>',
@@ -168,9 +172,13 @@
     // alterações feitas pelas etapas em um registro valem para ambos.
     let stageRecords = [];
     let records = [];
-    // Pesquisa ativa ({ field, term }). Fica em memória e é reaplicada a cada
+    // Pesquisa ativa ({ field, term, scanned }). Fica em memória e é reaplicada a cada
     // troca de lista; o sessionStorage serve apenas para recargas da página.
     let activeSearch = null;
+    const PACKAGE_SEARCH_FIELD = "codigo_embalagem";
+    // Etapas que pesquisam pelo código da embalagem. O template delas precisa
+    // incluir stock_picking/barcode_scanner_modal.html.
+    const PACKAGE_SEARCH_STAGES = ["pre-separacao", "separacao"];
     const SEARCH_STORAGE_PREFIX = "app_logistica:pesquisaInventario:";
     let filter = "pendentes";
     let initialized = false;
@@ -239,12 +247,38 @@
         }
     }
 
+    // Nomes das embalagens do registro (origem e destino de cada linha). O
+    // nome da embalagem no Odoo é o código impresso na etiqueta.
+    function getPackageNames(record) {
+        const names = (record.move_lines || []).flatMap((line) => [
+            line.result_package_id,
+            line.package_id,
+        ]).map((relation) => Array.isArray(relation) ? relation[1] : null);
+
+        return [record.resultPackageName, ...names].filter(Boolean);
+    }
+
+    // Código da embalagem lido pela câmera na pesquisa ativa. Código digitado
+    // não conta: ele não comprova que a embalagem está em mãos.
+    function getScannedPackage() {
+        return activeSearch?.scanned ? activeSearch.term : null;
+    }
+
     function recordMatchesSearch(record) {
         if (!activeSearch) {
             return true;
         }
 
         const term = activeSearch.term.trim().toLocaleLowerCase("pt-BR");
+
+        // Código de barras: a embalagem precisa ser igual à lida, e não
+        // apenas conter o código.
+        if (activeSearch.field === PACKAGE_SEARCH_FIELD) {
+            return getPackageNames(record).some(
+                (name) => String(name).trim().toLocaleLowerCase("pt-BR") === term,
+            );
+        }
+
         const value = String(getSearchValue(record, activeSearch.field) || "")
             .toLocaleLowerCase("pt-BR");
 
@@ -877,7 +911,91 @@
         }
     }
 
-    
+
+    /* =========================================================
+       LEITURA DO CÓDIGO DA EMBALAGEM
+       Usa o modal de stock_picking/barcode_scanner_modal.html.
+    ========================================================= */
+
+    const SCANNER_MODAL_ID = "barcodeScannerModal";
+
+    function getScannerErrorMessage(error) {
+        if (["NotAllowedError", "SecurityError"].includes(error?.name)) {
+            return "Permita o acesso à câmera para realizar a leitura.";
+        }
+
+        if (["NotFoundError", "OverconstrainedError"].includes(error?.name)) {
+            return "Nenhuma câmera compatível foi encontrada.";
+        }
+
+        return "Não foi possível iniciar a câmera. Tente novamente.";
+    }
+
+    // Abre o modal de leitura e chama onResult uma única vez, com o código
+    // lido. A câmera é desligada sempre que o modal fecha.
+    async function scanPackageBarcode({ onResult }) {
+        const video = document.getElementById("barcodeScannerVideo");
+        const status = document.getElementById("barcodeScannerStatus");
+
+        if (!video || !status) {
+            console.error("Elementos do modal do leitor não foram encontrados.");
+            showToast("Leitor de código de barras não disponível.", "!");
+            return;
+        }
+
+        let active = true;
+
+        const scanner = window.AppUI.createBarcodeScanner({
+            video,
+            onResult(result) {
+                const code = String(result?.getText?.() ?? result?.text ?? "").trim();
+
+                if (!active || !code) {
+                    return;
+                }
+
+                window.AppUI.closeModal(SCANNER_MODAL_ID);
+                onResult(code);
+            },
+        });
+
+        const handleModalClose = (event) => {
+            if (event.detail?.id === SCANNER_MODAL_ID) {
+                stop();
+            }
+        };
+
+        const stop = () => {
+            active = false;
+            scanner.stop();
+            document.removeEventListener("app:modal-close", handleModalClose);
+            window.removeEventListener("pagehide", stop);
+        };
+
+        document.addEventListener("app:modal-close", handleModalClose);
+        window.addEventListener("pagehide", stop);
+
+        window.AppUI.openModal(SCANNER_MODAL_ID);
+        status.textContent = "Solicitando acesso à câmera...";
+
+        try {
+            await scanner.start();
+
+            // O modal pode ter sido fechado enquanto a câmera iniciava.
+            if (active) {
+                status.textContent = "Aponte a câmera para o código da embalagem.";
+            } else {
+                scanner.stop();
+            }
+        } catch (error) {
+            console.error("Erro ao iniciar o leitor de código de barras:", error);
+
+            if (active) {
+                status.textContent = getScannerErrorMessage(error);
+            }
+        }
+    }
+
     function initializeSearch() {
         const searchInput = document.getElementById("searchInput");
         const searchButton = document.getElementById("searchButton");
@@ -901,21 +1019,30 @@
 
         const searchOptions = isReceivingStage
             ? [
-                { label: "Nota fiscal", field: "nota_fiscal" },
-                { label: "Fornecedor", field: "fornecedor" },
-                { label: "Pedido de Compra", field: "pedido_compra" },
-                { label: "Pedido de Venda", field: "pedido_venda" },
-                { label: "Código do produto", field: "codigo_produto" },
+                { label: "Nota fiscal", field: "nota_fiscal", icon: "receipt" },
+                { label: "Fornecedor", field: "fornecedor", icon: "truck" },
+                { label: "Pedido de Compra", field: "pedido_compra", icon: "cart" },
+                { label: "Pedido de Venda", field: "pedido_venda", icon: "layers" },
+                { label: "Código do produto", field: "codigo_produto", icon: "screw" },
             ]
             : currentStage === "beneficiamento"
             ? [
-                { label: "Fornecedor", field: "fornecedor" },
-                { label: "Pedido de Venda", field: "pedido_venda" },
+                { label: "Fornecedor", field: "fornecedor", icon: "truck" },
+                { label: "Pedido de Venda", field: "pedido_venda", icon: "layers" },
             ]
             : [
-                { label: "Pedido de Venda", field: "pedido_venda" },
-                { label: "Cliente", field: "cliente" },
+                { label: "Pedido de Venda", field: "pedido_venda", icon: "layers" },
+                { label: "Cliente", field: "cliente", icon: "user" },
             ];
+
+        if (PACKAGE_SEARCH_STAGES.includes(currentStage)) {
+            searchOptions.push({
+                label: "Código de barras da embalagem",
+                field: PACKAGE_SEARCH_FIELD,
+                icon: "barcode",
+                scan: true,
+            });
+        }
 
         const stageKey = document.body.dataset.stageKey || currentStage;
 
@@ -923,11 +1050,11 @@
         // sessionStorage para ser restaurada quando a página recarrega.
         const searchStorageKey = `${SEARCH_STORAGE_PREFIX}${currentStage}`;
 
-        const saveActiveSearch = (field, term) => {
+        const saveActiveSearch = (search) => {
             try {
                 window.sessionStorage.setItem(
                     searchStorageKey,
-                    JSON.stringify({ field, term }),
+                    JSON.stringify(search),
                 );
             } catch (error) {
                 console.warn("Não foi possível guardar a pesquisa na sessão:", error);
@@ -988,14 +1115,23 @@
 
         const optionsTitle = document.createElement("p");
         optionsTitle.className = "search-options-title";
-        optionsTitle.textContent = "Pesquisar por:";
+        optionsTitle.textContent = "Pesquisar por";
 
         const optionsList = document.createElement("div");
         optionsList.className = "search-options-list";
 
         let selectedSearchField = null;
+        let scannedCode = null;
 
         const updateSelectedOption = () => {
+            const selectedOption = searchOptions.find(
+                ({ field }) => field === selectedSearchField,
+            );
+
+            searchInput.placeholder = selectedOption
+                ? selectedOption.label
+                : "Pesquisar...";
+
             optionsList.querySelectorAll(".search-option").forEach((button) => {
                 const selected = button.dataset.field === selectedSearchField;
 
@@ -1005,18 +1141,15 @@
         };
 
         const updateClearButton = () => {
-            clearSearch.style.display = searchInput.value.trim()
-                ? "block"
-                : "none";
+            clearSearch.classList.toggle(
+                "is-visible",
+                Boolean(searchInput.value.trim()),
+            );
         };
 
-        const updateSearchOptions = () => {
-            optionsPanel.classList.toggle(
-                "is-visible",
-                Boolean(searchInput.value.trim())
-            );
-
-            updateClearButton();
+        const setOptionsVisible = (visible) => {
+            optionsPanel.classList.toggle("is-visible", visible);
+            searchInput.setAttribute("aria-expanded", String(visible));
         };
 
         // Lista completa e atualizada da etapa, para a pesquisa trazer também
@@ -1059,6 +1192,7 @@
 
             if (!selectedSearchField) {
                 showToast("Selecione um campo para pesquisar.", "!");
+                setOptionsVisible(true);
                 return;
             }
 
@@ -1073,8 +1207,12 @@
                     console.error("Erro ao atualizar registros para a pesquisa:", error);
                 }
 
-                activeSearch = { field, term };
-                saveActiveSearch(field, term);
+                activeSearch = {
+                    field,
+                    term,
+                    scanned: field === PACKAGE_SEARCH_FIELD && term === scannedCode,
+                };
+                saveActiveSearch(activeSearch);
 
                 // Sem resposta do servidor, pesquisa na lista já carregada.
                 const foundRecords = freshRecords
@@ -1083,7 +1221,7 @@
 
                 // Mantém o campo selecionado e fecha a caixa de filtros.
                 updateSelectedOption();
-                optionsPanel.classList.remove("is-visible");
+                setOptionsVisible(false);
 
                 if (!freshRecords) {
                     showToast(
@@ -1100,16 +1238,40 @@
         };
 
         // Constrói os botões independentemente de o painel já existir no HTML.
-        searchOptions.forEach(({ label, field }) => {
+        searchOptions.forEach(({ label, field, icon, scan }) => {
             const button = document.createElement("button");
 
             button.type = "button";
             button.className = "search-option";
-            button.textContent = label;
             button.dataset.field = field;
             button.setAttribute("aria-pressed", "false");
+            button.append(
+                iconSpan(icon, "search-option-icon"),
+                createElement("span", "search-option-label", label),
+            );
 
             button.addEventListener("click", () => {
+                if (actionInProgress) {
+                    return;
+                }
+
+                // O campo só muda depois da leitura: cancelar o modal mantém
+                // a pesquisa que já estava ativa.
+                if (scan) {
+                    setOptionsVisible(false);
+                    scanPackageBarcode({
+                        onResult: (code) => {
+                            selectedSearchField = field;
+                            scannedCode = code;
+                            searchInput.value = code;
+                            updateSelectedOption();
+                            updateClearButton();
+                            search();
+                        },
+                    });
+                    return;
+                }
+
                 selectedSearchField = field;
                 updateSelectedOption();
 
@@ -1126,12 +1288,42 @@
 
         optionsPanel.replaceChildren(optionsTitle, optionsList);
 
-        searchInput.addEventListener("input", updateSearchOptions);
+        searchInput.setAttribute("aria-controls", optionsPanel.id);
+
+        // As opções aparecem já ao tocar na pesquisa, antes de digitar. O
+        // "click" cobre o campo que continua focado com o painel fechado.
+        ["focus", "click"].forEach((eventName) => {
+            searchInput.addEventListener(eventName, () => setOptionsVisible(true));
+        });
+
+        searchInput.addEventListener("input", () => {
+            setOptionsVisible(true);
+            updateClearButton();
+        });
 
         searchInput.addEventListener("keydown", (event) => {
             if (event.key === "Enter") {
                 event.preventDefault();
                 search();
+            }
+        });
+
+        searchWrapper.addEventListener("keydown", (event) => {
+            if (event.key === "Escape") {
+                setOptionsVisible(false);
+            }
+        });
+
+        // Fecha ao tocar fora ou ao sair da pesquisa pelo teclado.
+        document.addEventListener("pointerdown", (event) => {
+            if (!searchWrapper.contains(event.target)) {
+                setOptionsVisible(false);
+            }
+        });
+
+        searchWrapper.addEventListener("focusout", (event) => {
+            if (event.relatedTarget && !searchWrapper.contains(event.relatedTarget)) {
+                setOptionsVisible(false);
             }
         });
 
@@ -1144,10 +1336,11 @@
 
             searchInput.value = "";
             selectedSearchField = null;
+            scannedCode = null;
             forgetActiveSearch();
 
             updateSelectedOption();
-            updateSearchOptions();
+            updateClearButton();
 
             // Volta a mostrar a lista completa (e atual) da etapa.
             setActiveSearch(null);
@@ -1156,7 +1349,8 @@
             searchInput.focus();
         });
 
-        updateSearchOptions();
+        setOptionsVisible(false);
+        updateClearButton();
 
         // Página recarregada com uma pesquisa ativa: a lista que veio com a
         // página já é a atual, então basta filtrá-la (o render ocorre no
@@ -1166,10 +1360,15 @@
         if (storedSearch) {
             searchInput.value = storedSearch.term;
             selectedSearchField = storedSearch.field;
+            scannedCode = storedSearch.scanned ? storedSearch.term : null;
             updateSelectedOption();
             updateClearButton();
             setActiveSearch(
-                { field: storedSearch.field, term: storedSearch.term },
+                {
+                    field: storedSearch.field,
+                    term: storedSearch.term,
+                    scanned: Boolean(storedSearch.scanned),
+                },
                 { renderRecords: false },
             );
         }
@@ -2444,8 +2643,10 @@
 
     window.AppInventory = Object.freeze({
         configure,
+        getActiveSearch: () => activeSearch,
         getRecord,
         getRecords: () => records,
+        getScannedPackage,
         hasPrintedLabel,
         hideLoading,
         initialize,
@@ -2460,6 +2661,7 @@
         render,
         replaceRecords,
         runAction,
+        scanPackageBarcode,
         showLoading,
         showToast,
         stopPrintButtonAttention,
