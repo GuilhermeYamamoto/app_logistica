@@ -413,6 +413,7 @@
     inventory.configure({
         enhanceCard,
         onAfterRender: renderSalesOrderGroups,
+        getSearchGroupKey: (record) => record.pedido_venda_id,
     });
 
     initializeGroupValidationModal();

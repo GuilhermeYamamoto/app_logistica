@@ -426,5 +426,8 @@
     }
 
     initializeCanhotoInput();
-    inventory.configure({ onAfterRender: renderBatchGroups });
+    inventory.configure({
+        onAfterRender: renderBatchGroups,
+        getSearchGroupKey: (record) => record.batch_id,
+    });
 }());

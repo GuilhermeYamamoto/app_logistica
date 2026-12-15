@@ -359,6 +359,42 @@
             value.textContent = picking.pedido_venda_name + ' / ' + picking.cliente;
         }
 
+        // ***** Adiciona a linha da embalagem, logo após o produto *****
+
+        const embalagemInfoRow = document.createElement("div");
+        embalagemInfoRow.className = "secondary-info-row";
+
+        // ***** Campo Embalagem do Picking *****
+        const embalagemBox = document.createElement("div");
+        embalagemBox.className = "secondary-info-box-1 embalagem-box";
+
+        const embalagemLabel = document.createElement("div");
+        embalagemLabel.className = "secondary-info-label";
+
+        const embalagemStyle = document.createElement("strong");
+        embalagemStyle.textContent = "Embalagem";
+
+        embalagemLabel.appendChild(embalagemStyle);
+
+        const embalagemValue = document.createElement("div");
+        embalagemValue.className = "secondary-info-value";
+        // Linhas ainda sem embalagem de destino mostram a de origem.
+        const embalagens = [...new Set(
+            moveLines
+                .map((line) => line.result_package_id?.[1] || line.package_id?.[1])
+                .filter(Boolean),
+        )];
+        embalagemValue.textContent = embalagens.length > 0
+            ? embalagens.join(", ")
+            : "Não definido";
+        embalagemBox.appendChild(embalagemLabel);
+        embalagemBox.appendChild(embalagemValue);
+
+        embalagemInfoRow.appendChild(embalagemBox);
+
+        // Adiciona a linha da embalagem ao card
+        context.main.appendChild(embalagemInfoRow);
+
         // ***** Adiciona segunda linha de informações do picking *****
     
         const secondaryInfoRow = document.createElement("div");

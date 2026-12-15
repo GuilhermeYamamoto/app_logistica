@@ -745,7 +745,7 @@
             return hasSelectedResponsible(record);
         }
 
-        const allRecords = window.AppInventory?.getRecords?.() || [];
+        const allRecords = window.AppInventory?.getStageRecords?.() || [];
 
         return allRecords.some((item) => {
             if (
@@ -1495,6 +1495,23 @@
             });
         }
 
+        // A pesquisa pode mostrar só parte dos pickings do PV. O cabeçalho
+        // (entrega, separador e contador) vale sempre para o PV inteiro.
+        function getFullPV(group) {
+            const pvId = group.pickings[0]?.pedido_venda_id ?? null;
+
+            if (pvId === null) {
+                return group;
+            }
+
+            return {
+                ...group,
+                pickings: window.AppInventory.getStageRecords().filter(
+                    (record) => record.pedido_venda_id === pvId,
+                ),
+            };
+        }
+
         function getPVCounts(group) {
             const pickings = group.pickings || [];
 
@@ -1686,7 +1703,7 @@
                 left.appendChild(pvTitle);
 
                 // Data de entrega + sinalização de atraso
-                const deliveryInfo = createPVDeliveryInfo(group);
+                const deliveryInfo = createPVDeliveryInfo(getFullPV(group));
                 left.appendChild(deliveryInfo.element);
 
                 if (deliveryInfo.status) {
@@ -1706,7 +1723,7 @@
                 responsibleAction.type = 'button';
                 responsibleAction.className = 'responsible-action';
 
-                const currentPVResponsible = getPVResponsibleName(group);
+                const currentPVResponsible = getPVResponsibleName(getFullPV(group));
 
                 responsibleAction.textContent = currentPVResponsible
                     ? `${currentPVResponsible}`
@@ -1720,7 +1737,7 @@
                 );
 
                 // Aba semelhante ao chat (usar mesmo estilo .chat-tab), contendo o contador
-                const {validatedCount, pendingInStageCount, pendingPlusWaitingCount} = getPVCounts(group);
+                const {validatedCount, pendingInStageCount, pendingPlusWaitingCount} = getPVCounts(getFullPV(group));
                 const pvChatTab = document.createElement('button');
                 pvChatTab.type = 'button';
                 pvChatTab.className = 'chat-tab pv-counter-tab';
@@ -2011,15 +2028,17 @@
                                 btn.addEventListener('click', async (ev) => {
                                     ev.stopPropagation();
 
+                                    const pvPickings = getFullPV(group).pickings;
+
                                     try {
-                                        for (const p of group.pickings) {
+                                        for (const p of pvPickings) {
                                             await assignResponsible(user, p, {
                                                 render: false,
                                                 showToast: false,
                                             });
                                         }
 
-                                        for (const p of group.pickings) {
+                                        for (const p of pvPickings) {
                                             p.userId = user.id;
                                             p.userName = user.name;
                                         }
@@ -2091,7 +2110,7 @@
                 for (const [key, group] of groupsById.entries()) {
                     const pvCard = container.querySelector(`.pv-card[data-pv-id="${key}"]`);
                     if (!pvCard) continue;
-                    const {validatedCount, pendingInStageCount, pendingPlusWaitingCount} = getPVCounts(group);
+                    const {validatedCount, pendingInStageCount, pendingPlusWaitingCount} = getPVCounts(getFullPV(group));
 
                     // atualizar contador estrutural (caso exista)
                     const counterEl = pvCard.querySelector('.pv-counter');

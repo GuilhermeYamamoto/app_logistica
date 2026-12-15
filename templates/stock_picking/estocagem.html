@@ -5,6 +5,9 @@
 {% block inventory_head %}
     <link
         rel="stylesheet"
+        href="{{ url_for('static', path='css/stock_picking/barcode_scanner.css') }}?v={{ static_asset_version('css/stock_picking/barcode_scanner.css') }}">
+    <link
+        rel="stylesheet"
         href="{{ url_for('static', path='css/stock_picking/estocagem.css') }}?v={{ static_asset_version('css/stock_picking/estocagem.css') }}">
     <link
         rel="stylesheet"
@@ -17,6 +20,8 @@
 
 
 {% block inventory_modals %}
+    {% include "stock_picking/barcode_scanner_modal.html" %}
+
     <div id="pickingDetailsModal" class="modal-overlay hidden" role="dialog" aria-modal="true">
         <div class="modal picking-details-modal">
             <div class="modal-header">
@@ -72,6 +77,7 @@
 {% endblock %}
 
 {% block inventory_scripts %}
+    <script src="{{ url_for('static', path='js/zxing-browser.min.js') }}?v={{ static_asset_version('js/zxing-browser.min.js') }}"></script>
     <script src="{{ url_for('static', path='js/stock_picking/estocagem.js') }}?v={{ static_asset_version('js/stock_picking/estocagem.js') }}"></script>
 {% endblock %}
 

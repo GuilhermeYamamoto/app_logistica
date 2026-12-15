@@ -140,6 +140,10 @@
         isConferido: () => false,
         isPending: (record) => !record.validated,
         matchesRecord: () => true,
+        // Etapas com ações no grupo inteiro (ex.: validar todo o pedido)
+        // informam a chave do grupo. Um pedido tem vários produtos, então a
+        // pesquisa por produto traz o grupo completo, e não só parte dele.
+        getSearchGroupKey: null,
         isReadyToPrint: () => false,
         getDashboardCount: (records, matches) => records.filter(matches).length,
         getReadyToPrintCount: (records) => records.filter(
@@ -175,10 +179,11 @@
     // Pesquisa ativa ({ field, term, scanned }). Fica em memória e é reaplicada a cada
     // troca de lista; o sessionStorage serve apenas para recargas da página.
     let activeSearch = null;
+    const PRODUCT_SEARCH_FIELD = "codigo_produto";
     const PACKAGE_SEARCH_FIELD = "codigo_embalagem";
     // Etapas que pesquisam pelo código da embalagem. O template delas precisa
-    // incluir stock_picking/barcode_scanner_modal.html.
-    const PACKAGE_SEARCH_STAGES = ["pre-separacao", "separacao"];
+    // incluir barcode_scanner_modal.html, barcode_scanner.css e o zxing-browser.
+    const PACKAGE_SEARCH_STAGES = ["pre-separacao", "separacao", "estocagem"];
     const SEARCH_STORAGE_PREFIX = "app_logistica:pesquisaInventario:";
     let filter = "pendentes";
     let initialized = false;
@@ -237,9 +242,12 @@
             case "pedido_venda":
                 // Beneficiamento traz o pedido de venda em "saleOrderName".
                 return record.pedido_venda_name || record.saleOrderName;
-            case "codigo_produto":
+            case PRODUCT_SEARCH_FIELD:
                 // O produto vem com o código interno: "[ABC123] PARAFUSO".
-                return record.product;
+                // Beneficiamento tem também o produto de retorno.
+                return [record.product, record.productReturn]
+                    .filter(Boolean)
+                    .join(" ");
             case "cliente":
                 return record.cliente || record.partner;
             default:
@@ -288,6 +296,20 @@
     // Recalcula os registros visíveis a partir da lista completa da etapa.
     function applyActiveSearch({ renderRecords = true } = {}) {
         records = stageRecords.filter(recordMatchesSearch);
+
+        const getGroupKey = options.getSearchGroupKey;
+
+        if (getGroupKey && activeSearch?.field === PRODUCT_SEARCH_FIELD) {
+            const found = new Set(records);
+            const groupKeys = new Set(
+                records.map(getGroupKey).filter((key) => key != null),
+            );
+
+            records = stageRecords.filter(
+                (record) => found.has(record) || groupKeys.has(getGroupKey(record)),
+            );
+        }
+
         options.onRecordsReplaced(records);
 
         if (initialized && renderRecords) {
@@ -1023,7 +1045,6 @@
                 { label: "Fornecedor", field: "fornecedor", icon: "truck" },
                 { label: "Pedido de Compra", field: "pedido_compra", icon: "cart" },
                 { label: "Pedido de Venda", field: "pedido_venda", icon: "layers" },
-                { label: "Código do produto", field: "codigo_produto", icon: "screw" },
             ]
             : currentStage === "beneficiamento"
             ? [
@@ -1034,6 +1055,12 @@
                 { label: "Pedido de Venda", field: "pedido_venda", icon: "layers" },
                 { label: "Cliente", field: "cliente", icon: "user" },
             ];
+
+        searchOptions.push({
+            label: "Código do produto",
+            field: PRODUCT_SEARCH_FIELD,
+            icon: "screw",
+        });
 
         if (PACKAGE_SEARCH_STAGES.includes(currentStage)) {
             searchOptions.push({
@@ -2647,6 +2674,8 @@
         getRecord,
         getRecords: () => records,
         getScannedPackage,
+        // Todos os registros da etapa, inclusive os ocultos pela pesquisa.
+        getStageRecords: () => stageRecords,
         hasPrintedLabel,
         hideLoading,
         initialize,
