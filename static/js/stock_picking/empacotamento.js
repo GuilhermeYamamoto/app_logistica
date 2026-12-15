@@ -2500,6 +2500,7 @@
     inventory.configure({
         onRecordsReplaced,
         onAfterRender: handleAfterRender,
+        getSearchGroupKey: (record) => record.pedido_venda_id,
         enhanceCard,
         isReadyToPrint: isReadyToPrintRecord,
         isInProgress: isInProgressRecord,

@@ -127,6 +127,17 @@
     gap: 8px;
 }
 
+/* Um picking pode ter várias embalagens: usa a linha toda e quebra o texto. */
+.embalagem-box {
+    grid-column: 1 / -1;
+    gap: 8px;
+}
+
+.embalagem-box .secondary-info-value {
+    height: auto;
+    overflow-wrap: anywhere;
+}
+
 .secondary-info-label {
     display: block;
     margin: 0;
