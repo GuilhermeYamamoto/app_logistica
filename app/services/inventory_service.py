@@ -888,19 +888,24 @@ class InventoryService:
             for move_line_id in picking.get("move_line_ids", [])
         ]
         package_ids_by_picking = defaultdict(list)
+        # Nomes com o código interno, usados na pesquisa por código do produto.
+        products_by_picking = defaultdict(list)
 
         if move_line_ids:
             move_lines = client.execute(
                 "stock.move.line",
                 "search_read",
                 [("id", "in", move_line_ids)],
-                fields=["picking_id", "result_package_id"],
+                fields=["picking_id", "product_id", "result_package_id"],
             )
             for move_line in move_lines:
                 package = move_line.get("result_package_id")
                 picking = move_line.get("picking_id")
+                product = move_line.get("product_id")
                 if package and picking:
                     package_ids_by_picking[picking[0]].append(package[0])
+                if product and picking and product[1] not in products_by_picking[picking[0]]:
+                    products_by_picking[picking[0]].append(product[1])
 
         records = []
         for picking in pickings:
@@ -918,6 +923,7 @@ class InventoryService:
                 "tagIds": picking.get("tag_ids", []),
                 "pedido_venda_id": pedido_venda[0] if pedido_venda else None,
                 "pedido_venda_name": pedido_venda[1] if pedido_venda else None,
+                "product": ", ".join(products_by_picking[picking["id"]]) or "Sem produtos",
                 "packageId": package_ids[0] if package_ids else None,
                 "packageIds": package_ids,
             })

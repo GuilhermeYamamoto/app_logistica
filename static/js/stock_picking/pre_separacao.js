@@ -745,7 +745,7 @@
             return hasSelectedResponsible(record);
         }
 
-        const allRecords = window.AppInventory?.getRecords?.() || [];
+        const allRecords = window.AppInventory?.getStageRecords?.() || [];
 
         return allRecords.some((item) => {
             if (
@@ -826,56 +826,24 @@
         }, 5000);
     }
 
-    async function openVerificacaoEmbalagemScanner(picking, onSuccess) {
-        const video = document.getElementById("barcodeScannerVideo");
-        const status = document.getElementById("barcodeScannerStatus");
+    // A leitura feita no filtro de código de barras já confere a embalagem.
+    // Uma conferência manual posterior (certa ou errada) prevalece.
+    function conferirEmbalagemDoFiltro(record) {
+        const codigoLido = window.AppInventory.getScannedPackage();
 
-        if (!video || !status) {
-            console.error("Elementos do modal do scanner de embalagem não foram encontrados.");
-            window.AppInventory.showToast("Leitor de código de barras não disponível.", "!");
-            return;
+        if (
+            codigoLido &&
+            record.embalagemVerificada === undefined &&
+            validarEmbalagem(codigoLido, record)
+        ) {
+            record.embalagemVerificada = true;
         }
+    }
 
-        if (!window.AppUI || typeof window.AppUI.createBarcodeScanner !== "function") {
-            console.error("window.AppUI.createBarcodeScanner não está disponível.");
-            window.AppInventory.showToast("O leitor de código de barras não foi carregado.", "!");
-            return;
-        }
-
-        window.AppUI.openModal("barcodeScannerModal");
-        status.textContent = "Solicitando acesso à câmera...";
-
-        const scanner = window.AppUI.createBarcodeScanner({
-            video,
-            onResult(result) {
-                if (!result) {
-                    return;
-                }
-
-                const codigoLido = String(result.text ?? "").trim();
-                console.log("Código de barras lido para embalagem: ", codigoLido);
-
-                scanner.stop();
-                window.AppUI.closeModal("barcodeScannerModal");
-
-                if (onSuccess) {
-                    onSuccess(codigoLido, picking);
-                }
-            },
-            onError(error) {
-                console.error("Erro ao ler código de barras da embalagem: ", error);
-                status.textContent = "Não foi possível iniciar a câmera. Tente novamente.";
-            },
+    function openVerificacaoEmbalagemScanner(picking, onSuccess) {
+        return window.AppInventory.scanPackageBarcode({
+            onResult: (codigoLido) => onSuccess?.(codigoLido, picking),
         });
-
-        try {
-            await scanner.start();
-            status.textContent = "Aponte a câmera para o código da embalagem.";
-        } catch (error) {
-            console.error("Não foi possível iniciar o scanner de embalagem: ", error);
-            status.textContent = "Não foi possível iniciar a câmera. Tente novamente.";
-            scanner.stop();
-        }
     }
 
     function enhanceCard(
@@ -883,6 +851,12 @@
         record,
         context,
     ) {
+        conferirEmbalagemDoFiltro(record);
+        card.classList.toggle(
+            "embalagem-validada",
+            record.embalagemVerificada === true,
+        );
+
         const validationButton =
             context.primaryActions.querySelector(
                 ".validation-action",
@@ -1439,11 +1413,6 @@
                 "barcodeScannerModal"
             ) {
                 stopBarcodeScanner(true);
-
-                // Essas funções pertencem ao fluxo
-                // de seleção manual de localização.
-                resetLocationSelection();
-                showBarcodeScannerView();
             }
         },
     );
@@ -1488,6 +1457,11 @@
         // Estrutura para agrupar pickings por pedido_venda_id
         let pvGroups = [];
         let activePVCard = null;
+        // Com uma pesquisa ativa, os PVs encontrados já vêm abertos. Guarda os
+        // que o usuário recolheu, para não reabri-los a cada render; uma nova
+        // pesquisa começa com todos abertos.
+        let collapsedSearch = null;
+        let collapsedPVKeys = new Set();
 
         function scrollToExpandedPV(pvCard) {
             if (!pvCard) {
@@ -1519,6 +1493,23 @@
                     behavior: "smooth",
                 });
             });
+        }
+
+        // A pesquisa pode mostrar só parte dos pickings do PV. O cabeçalho
+        // (entrega, separador e contador) vale sempre para o PV inteiro.
+        function getFullPV(group) {
+            const pvId = group.pickings[0]?.pedido_venda_id ?? null;
+
+            if (pvId === null) {
+                return group;
+            }
+
+            return {
+                ...group,
+                pickings: window.AppInventory.getStageRecords().filter(
+                    (record) => record.pedido_venda_id === pvId,
+                ),
+            };
         }
 
         function getPVCounts(group) {
@@ -1674,6 +1665,13 @@
             // Portanto, limpa a referência antes de reconstruir o DOM.
             activePVCard = null;
 
+            const activeSearch = window.AppInventory.getActiveSearch();
+
+            if (activeSearch !== collapsedSearch) {
+                collapsedSearch = activeSearch;
+                collapsedPVKeys = new Set();
+            }
+
             // Coleta os cards gerados pelo AppInventory (antes de esvaziar o container)
             const existingCards = Array.from(container.querySelectorAll('.picking-card'));
 
@@ -1686,7 +1684,6 @@
                 // identificar PV no DOM para atualizações dinâmicas
                 const pvKey = group.pedido_venda_id === null ? '__NO_PV__' : String(group.pedido_venda_id);
                 try { pvCard.dataset.pvId = pvKey; } catch (e) { /* non critical */ }
-                const shouldRestoreOpen = activePVKey !== null && activePVKey === pvKey;
 
                 // Header
                 const header = document.createElement('div');
@@ -1706,7 +1703,7 @@
                 left.appendChild(pvTitle);
 
                 // Data de entrega + sinalização de atraso
-                const deliveryInfo = createPVDeliveryInfo(group);
+                const deliveryInfo = createPVDeliveryInfo(getFullPV(group));
                 left.appendChild(deliveryInfo.element);
 
                 if (deliveryInfo.status) {
@@ -1726,7 +1723,7 @@
                 responsibleAction.type = 'button';
                 responsibleAction.className = 'responsible-action';
 
-                const currentPVResponsible = getPVResponsibleName(group);
+                const currentPVResponsible = getPVResponsibleName(getFullPV(group));
 
                 responsibleAction.textContent = currentPVResponsible
                     ? `${currentPVResponsible}`
@@ -1740,7 +1737,7 @@
                 );
 
                 // Aba semelhante ao chat (usar mesmo estilo .chat-tab), contendo o contador
-                const {validatedCount, pendingInStageCount, pendingPlusWaitingCount} = getPVCounts(group);
+                const {validatedCount, pendingInStageCount, pendingPlusWaitingCount} = getPVCounts(getFullPV(group));
                 const pvChatTab = document.createElement('button');
                 pvChatTab.type = 'button';
                 pvChatTab.className = 'chat-tab pv-counter-tab';
@@ -1767,12 +1764,7 @@
 
                 // Container onde os pickings serão colocados (inicialmente oculto)
                 const pickingsList = document.createElement('div');
-
-                if (shouldRestoreOpen) {
-                    pickingsList.className = 'pv-pickings';
-                } else {
-                    pickingsList.className = 'pv-pickings hidden';
-                }
+                pickingsList.className = 'pv-pickings hidden';
 
                 // Mover os cards correspondentes a este grupo
                 for (const picking of group.pickings) {
@@ -1829,7 +1821,15 @@
                 toggleButton.appendChild(toggleIcon);
                 pvCard.appendChild(toggleButton);
 
-                if (shouldRestoreOpen) {
+                // Na pesquisa, abre todo PV que tenha picking na aba atual.
+                const shouldOpen = activeSearch
+                    ? pickingsList.childElementCount > 0 &&
+                        !collapsedPVKeys.has(pvKey)
+                    : activePVKey === pvKey;
+
+                if (shouldOpen) {
+                    pickingsList.classList.remove('hidden');
+
                     toggleIcon.textContent = '▴';
 
                     toggleButton.setAttribute(
@@ -1844,7 +1844,10 @@
 
                     pvCard.classList.add('pv-focus-open');
 
-                    activePVCard = pvCard;
+                    // Fora da pesquisa, apenas um PV fica aberto por vez.
+                    if (!activeSearch) {
+                        activePVCard = pvCard;
+                    }
                 }
 
                 // Função centralizada para abrir/fechar o PV
@@ -1860,6 +1863,7 @@
                         toggleButton.setAttribute('aria-label', 'Expandir PV');
 
                         pvCard.classList.remove('pv-focus-open');
+                        collapsedPVKeys.add(pvKey);
 
                         if (activePVCard === pvCard) {
                             activePVCard = null;
@@ -1896,7 +1900,11 @@
                     }
 
                     // Abre o PV
-                    activePVCard = pvCard;
+                    collapsedPVKeys.delete(pvKey);
+
+                    if (!activeSearch) {
+                        activePVCard = pvCard;
+                    }
 
                     pickingsList.classList.remove('hidden');
 
@@ -2020,15 +2028,17 @@
                                 btn.addEventListener('click', async (ev) => {
                                     ev.stopPropagation();
 
+                                    const pvPickings = getFullPV(group).pickings;
+
                                     try {
-                                        for (const p of group.pickings) {
+                                        for (const p of pvPickings) {
                                             await assignResponsible(user, p, {
                                                 render: false,
                                                 showToast: false,
                                             });
                                         }
 
-                                        for (const p of group.pickings) {
+                                        for (const p of pvPickings) {
                                             p.userId = user.id;
                                             p.userName = user.name;
                                         }
@@ -2100,7 +2110,7 @@
                 for (const [key, group] of groupsById.entries()) {
                     const pvCard = container.querySelector(`.pv-card[data-pv-id="${key}"]`);
                     if (!pvCard) continue;
-                    const {validatedCount, pendingInStageCount, pendingPlusWaitingCount} = getPVCounts(group);
+                    const {validatedCount, pendingInStageCount, pendingPlusWaitingCount} = getPVCounts(getFullPV(group));
 
                     // atualizar contador estrutural (caso exista)
                     const counterEl = pvCard.querySelector('.pv-counter');

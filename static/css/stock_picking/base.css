@@ -215,44 +215,219 @@ button {
    PESQUISA
 ========================================================= */
 
+.search-options-wrapper {
+    position: relative;
+    z-index: 1000;
+    flex: 0 1 360px;
+    width: 360px;
+    min-width: 0;
+    max-width: 100%;
+}
+
 .search-area {
     display: flex;
     align-items: center;
     position: relative;
+    width: 100%;
+    min-width: 0;
 }
 
 .search-area input {
-    width: 310px;
+    width: 100%;
     height: 52px;
-    border-radius: 9px;
-    border: none;
+    padding: 0 98px 0 20px;
+    border: 2px solid transparent;
+    border-radius: 18px;
     outline: none;
-    padding: 0 95px 0 18px;
-    font-size: 17px;
+    background: var(--input-background);
+    color: var(--text);
+    box-shadow: 0 8px 22px rgba(40, 16, 90, .18);
+    font-size: 16px;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    transition: border-color .2s ease, box-shadow .2s ease;
+}
+
+.search-area input::placeholder {
+    color: var(--muted);
     font-weight: 600;
+    opacity: 1;
+}
+
+.search-area input:focus {
+    border-color: #d8b4fe;
+    box-shadow: 0 0 0 4px rgba(255, 255, 255, .22), 0 12px 28px rgba(40, 16, 90, .28);
+}
+
+.search-button,
+.clear-search {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
 }
 
 .search-button {
-    position: absolute;
-    right: 5px;
-    width: 43px;
-    height: 43px;
-    border-radius: 7px;
-    background: var(--blue);
+    right: 6px;
+    width: 40px;
+    height: 40px;
+    border-radius: 13px;
+    background: var(--grad-violet);
     color: white;
-    font-size: 20px;
+    box-shadow: 0 6px 14px rgba(124, 58, 237, .32);
+    transition: transform .15s ease, filter .15s ease;
+}
+
+.search-button:hover {
+    filter: brightness(1.08);
+}
+
+.search-button:active {
+    transform: scale(.94);
 }
 
 .clear-search {
-    position: absolute;
-    right: 53px;
-    width: 35px;
-    height: 35px;
-    background: transparent;
-    color: #7a8290;
-    font-size: 22px;
+    right: 54px;
     display: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--surface-secondary);
+    color: var(--muted);
+    font-size: 14px;
+    transition: color .15s ease;
 }
+
+.clear-search.is-visible {
+    display: flex;
+}
+
+.clear-search:hover {
+    color: var(--text);
+}
+
+/* Painel sobreposto: não aumenta a altura do cabeçalho. */
+.search-options-panel {
+    display: none;
+    position: absolute;
+    top: calc(100% + 12px);
+    left: 0;
+    width: 100%;
+    max-height: calc(100vh - 170px);
+    overflow-y: auto;
+    padding: 16px 12px 12px;
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 24px 60px rgba(40, 16, 90, .28);
+}
+
+.search-options-panel.is-visible {
+    display: block;
+    animation: search-panel-in .28s var(--hw-ease);
+}
+
+@keyframes search-panel-in {
+    from {
+        opacity: 0;
+        transform: translateY(-10px) scale(.98);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+.search-options-title {
+    margin: 0 8px 10px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 900;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+
+.search-options-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.search-option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 54px;
+    padding: 7px 12px 7px 8px;
+    border: 2px solid transparent;
+    border-radius: 16px;
+    background: transparent;
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.25;
+    text-align: left;
+    transition: background-color .15s ease, border-color .15s ease, transform .15s ease;
+}
+
+.search-option-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: var(--surface-secondary);
+    color: var(--purple);
+    font-size: 17px;
+}
+
+html[data-theme="dark"] .search-option-icon {
+    color: #c4b5fd;
+}
+
+.search-option:hover {
+    background: var(--surface-secondary);
+}
+
+.search-option:active {
+    transform: scale(.98);
+}
+
+.search-option.selected {
+    border-color: var(--purple);
+    background: rgba(124, 58, 237, .12);
+}
+
+.search-option:hover .search-option-icon,
+.search-option.selected .search-option-icon {
+    background: var(--grad-violet);
+    color: white;
+}
+
+.search-option:focus-visible,
+.clear-search:focus-visible,
+.search-button:focus-visible {
+    outline: 3px solid var(--purple);
+    outline-offset: 2px;
+}
+
+@media (max-width: 768px) {
+    .search-options-wrapper {
+        flex-basis: 100%;
+        width: 100%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .search-options-panel.is-visible {
+        animation: none;
+    }
+}
+
 /* ============================================================ */
 
 /* =========================================================
@@ -2444,115 +2619,6 @@ html[data-theme="dark"] .quality-modal {
     }
 }
 
-
-/* Contêiner da barra de pesquisa */
-.search-options-wrapper {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    width: 310px;
-    max-width: 100%;
-    min-width: 0;
-    flex: 0 1 310px;
-    gap: 0;
-    z-index: 1000;
-}
-
-.search-options-wrapper .search-area {
-    width: 100%;
-    min-width: 0;
-}
-
-/* Painel sobreposto: não aumenta a altura do cabeçalho */
-.search-options-panel {
-    display: none;
-    position: absolute;
-    top: calc(100% + 10px);
-    left: 0;
-    width: 100%;
-    box-sizing: border-box;
-    padding: 14px;
-    background: #ffffff;
-    border: 1px solid #e1e5eb;
-    border-radius: 10px;
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);
-    z-index: 1001;
-}
-
-/* Exibe o painel quando a pesquisa contém texto */
-.search-options-panel.is-visible {
-    display: block;
-}
-
-.search-options-title {
-    margin: 0 0 10px;
-    color: #596273;
-    font-size: 14px;
-    font-weight: 600;
-}
-
-
-.search-options-list {
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
-}
-
-.search-option {
-    box-sizing: border-box;
-    display: block;
-    width: 100%;
-    padding: 10px 12px;
-
-    color: #273449;
-    background: #f7f9fc;
-    border: 1px solid #e5eaf1;
-    border-radius: 7px;
-
-    font-family: inherit;
-    font-size: 14px;
-    font-weight: 500;
-    line-height: 1.4;
-    text-align: left;
-
-    cursor: pointer;
-    transition: background-color 0.15s ease,
-                border-color 0.15s ease;
-}
-
-.search-option:hover {
-    background: #edf2f8;
-    border-color: #cbd5e1;
-}
-
-.search-option.selected {
-    color: var(--blue-dark);
-    background: #f3efff;
-    border-color: var(--purple);
-    font-weight: 700;
-}
-
-.search-option:focus-visible {
-    outline: 2px solid var(--purple);
-    outline-offset: 2px;
-}
-
-/* Ajustes para telas menores */
-@media (max-width: 768px) {
-    .search-options-wrapper {
-        width: 100%;
-        flex-basis: 100%;
-    }
-
-    .search-options-wrapper .search-area {
-        width: 100%;
-    }
-
-    .search-options-wrapper .search-area input {
-        width: 100%;
-        box-sizing: border-box;
-    }
-}
 
 /* =========================================================
    RECORTE DA TARJA — SOMENTE NO CARD DO PICKING
