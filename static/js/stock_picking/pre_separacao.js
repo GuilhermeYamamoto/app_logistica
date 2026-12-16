@@ -49,10 +49,18 @@
     // *** DATA DE ENTREGA DO PV *******
     // *********************************
 
-    // O Odoo devolve datetimes em UTC no formato "YYYY-MM-DD HH:MM:SS".
+    // O Odoo devolve datetimes em UTC no formato "YYYY-MM-DD HH:MM:SS"
+    // e datas sem hora no formato "YYYY-MM-DD".
     function parseOdooDatetime(value) {
         if (!value) {
             return null;
+        }
+
+        // Sem hora não há fuso a converter: em UTC a data voltaria um dia.
+        const dateOnly = String(value).trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (dateOnly) {
+            const [, year, month, day] = dateOnly.map(Number);
+            return new Date(year, month - 1, day);
         }
 
         const text = String(value).trim().replace(" ", "T");
@@ -111,17 +119,58 @@
         return null;
     }
 
-    // Data de entrega do PV: a mais próxima entre os pickings
-    // ainda não validados (ou entre todos, se todos já foram validados).
+    // Data de entrega do pedido de venda (data_entrega do sale.order),
+    // a mesma em todos os pickings do PV.
     function getPVDeliveryDate(group) {
-        const pickings = group?.pickings || [];
-        const pending = pickings.filter((record) => !record?.validated);
-        const source = pending.length ? pending : pickings;
+        return parseOdooDatetime(group?.pickings?.[0]?.saleDeliveryDate);
+    }
 
-        return source
-            .map((record) => parseOdooDatetime(record?.scheduledDate))
-            .filter(Boolean)
-            .sort((a, b) => a - b)[0] || null;
+    // *********************************
+    // *** ORDEM DOS PICKINGS NO PV ****
+    // *********************************
+
+    // Local no formato "P1C1A2BOX1": prateleira, caixa, altura e box.
+    const LOCATION_PATTERN =
+        /(?:^|[^A-Z0-9])P\s*(\d+)(?:[\s\-_.\/]*C\s*(\d+))?(?:[\s\-_.\/]*A\s*(\d+))?(?:[\s\-_.\/]*B(?:OX)?\s*(\d+))?/;
+
+    // Devolve [prateleira, caixa, altura, box], ou null se o local estiver
+    // vazio ou fora do padrão. Um nível ausente vai para o fim do nível acima.
+    function parseLocation(local) {
+        const match = String(local || "").toUpperCase().match(LOCATION_PATTERN);
+
+        return match
+            ? match.slice(1).map((level) =>
+                level === undefined ? Infinity : Number(level))
+            : null;
+    }
+
+    // Quanto menores os números, mais perto: P1C1A1BOX1 vem primeiro. Locais
+    // fora do padrão vêm depois, agrupados pelo nome, e os sem local por último.
+    function comparePickingsByLocation(a, b) {
+        const levelsA = parseLocation(a?.local);
+        const levelsB = parseLocation(b?.local);
+
+        if (levelsA && levelsB) {
+            const index = levelsA.findIndex(
+                (level, position) => level !== levelsB[position],
+            );
+            return index === -1
+                ? 0
+                : levelsA[index] < levelsB[index] ? -1 : 1;
+        }
+
+        if (levelsA || levelsB) {
+            return levelsA ? -1 : 1;
+        }
+
+        const nameA = String(a?.local || "").trim();
+        const nameB = String(b?.local || "").trim();
+
+        if (!nameA || !nameB) {
+            return Number(!nameA) - Number(!nameB);
+        }
+
+        return nameA.localeCompare(nameB, "pt-BR", { numeric: true });
     }
 
     function createPVDeliveryInfo(group) {
@@ -867,11 +916,6 @@
                 ".quality-action",
             );
 
-        // Na PRÉ SEPARAÇÃO, o ALERTA DE QUALIDADE não deve ser exibido.
-        if (qualityButton) {
-            qualityButton.remove();
-        }
-
         if (validationButton) {
             updateValidationButton(
                 record,
@@ -1034,8 +1078,14 @@
         verificarEmbalagemButton,
     );
 
-    // Move o botão VALIDAR para a área secundária,
-    // ficando abaixo de VERIFICAR EMBALAGEM.
+    // Move os botões ALERTA DE QUALIDADE e VALIDAR para a área
+    // secundária, nessa ordem, abaixo de VERIFICAR EMBALAGEM.
+    if (qualityButton) {
+        context.secondaryActions.appendChild(
+            qualityButton,
+        );
+    }
+
     if (validationButton) {
         context.secondaryActions.appendChild(
             validationButton,
@@ -1559,6 +1609,11 @@
 
             // Converter para array para uso simples
             pvGroups = Array.from(groupsById.values());
+
+            // Dentro do PV, os pickings seguem a ordem das prateleiras.
+            for (const group of pvGroups) {
+                group.pickings.sort(comparePickingsByLocation);
+            }
 
             // Expor globalmente para inspeção/uso por outras partes da UI (apenas leitura)
             try {

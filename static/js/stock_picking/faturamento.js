@@ -8,8 +8,12 @@
         return;
     }
 
+    const salesOrderGroups = window.AppSalesOrderGroups.create();
+
     inventory.configure({
         showSalesOrder: true,
-        //Adicionar chamada de funções aqui
+        // Pickings agrupados por pedido de venda, com VALIDAR TODOS.
+        onAfterRender: salesOrderGroups.render,
+        getSearchGroupKey: (record) => record.pedido_venda_id,
     });
 }());

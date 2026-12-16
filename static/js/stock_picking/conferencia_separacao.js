@@ -2,7 +2,6 @@
     "use strict";
 
     const inventory = window.AppInventory;
-    let activePVKey = null;
     let selectedMissingMaterialPicking = null;
 
     if (!inventory) {
@@ -10,6 +9,38 @@
             "O controlador compartilhado do inventario não foi carregado.",
         );
         return;
+    }
+
+    // Confere um picking. Usada pelo botão CONFERIR e pelo VALIDAR TODOS.
+    async function conferirSeparacao(picking) {
+        const response = await fetch(
+            `/api/inventario/pickings/${picking.id}/conferido-separacao`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    picking_id: picking.id,
+                }),
+            },
+        );
+
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+            throw new Error(
+                data.detail ||
+                "Não foi possível conferir a separação.",
+            );
+        }
+
+        // Mantém atual o contador de conferidos dos pickings que restam no PV.
+        for (const record of inventory.getStageRecords()) {
+            if (picking.pedido_venda_id && record.pedido_venda_id === picking.pedido_venda_id) {
+                record.conferidoCount = (Number(record.conferidoCount) || 0) + 1;
+            }
+        }
     }
 
     // Botao para realizar a Conferência de Separação
@@ -37,27 +68,7 @@
 
             try {
                 await inventory.runAction(async () => {
-                    const response = await fetch(
-                        `/api/inventario/pickings/${picking.id}/conferido-separacao`,
-                        {
-                            method: "POST",
-                            headers: {
-                                "Content-Type": "application/json",
-                            },
-                            body: JSON.stringify({
-                                picking_id: picking.id,
-                            }),
-                        },
-                    );
-
-                    const data = await response.json().catch(() => ({}));
-
-                    if (!response.ok) {
-                        throw new Error(
-                            data.detail ||
-                            "Não foi possível conferir a separação.",
-                        );
-                    }
+                    await conferirSeparacao(picking);
 
                     inventory.showToast(
                         `Picking ${picking.pv} conferido com sucesso!`,
@@ -309,274 +320,66 @@
             : "__NO_USER__";
     }
 
-    function getPVGroupKey(record) {
-        return record.pedido_venda_id
-            ? String(record.pedido_venda_id)
-            : "__NO_PV__";
-    }
-
-    function buildUserGroups(records) {
+    // Mantém a separação por responsável, com os pedidos dentro de cada um.
+    function renderUserGroups(container, entries) {
         const groupsByUser = new Map();
 
-        for (const record of records) {
+        for (const { group, card } of entries) {
+            const [record] = group.visibleRecords;
             const userKey = getUserGroupKey(record);
 
             if (!groupsByUser.has(userKey)) {
                 groupsByUser.set(userKey, {
                     userName: record.userName || "SEM RESPONSÁVEL",
-                    pvGroups: new Map(),
+                    itemCount: 0,
+                    cards: [],
                 });
             }
 
             const userGroup = groupsByUser.get(userKey);
-            const pvKey = getPVGroupKey(record);
-
-            if (!userGroup.pvGroups.has(pvKey)) {
-                userGroup.pvGroups.set(pvKey, {
-                    key: `${userKey}:${pvKey}`,
-                    name: record.pedido_venda_name ||
-                        (record.pedido_venda_id
-                            ? `PV ${record.pedido_venda_id}`
-                            : "SEM PEDIDO DE VENDA"),
-                    clientName:
-                        record.cliente || "Cliente não definido",
-                    pickings: [],
-                });
-            }
-
-            userGroup.pvGroups.get(pvKey).pickings.push(record);
-        }
-
-        return Array.from(groupsByUser.values());
-    }
-
-    function getPVCounts(group) {
-        const pickings = group.pickings;
-        const totalPickingCount = Number(
-            pickings[0]?.totalPickingCount || 0,
-        );
-        const conferidoCount = Number(
-            pickings[0]?.conferidoCount || 0,
-        );
-        const totalCount = totalPickingCount || pickings.length;
-
-        return {
-            conferidoCount,
-            naoConferidoCount: Math.max(
-                0,
-                totalCount - conferidoCount,
-            ),
-            totalCount,
-        };
-    }
-
-    function scrollToExpandedPV(pvCard) {
-        requestAnimationFrame(() => {
-            const topbar = document.querySelector(".topbar");
-            const topbarHeight =
-                topbar?.getBoundingClientRect().height || 0;
-
-            const targetTop =
-                pvCard.getBoundingClientRect().top +
-                window.scrollY -
-                topbarHeight -
-                12;
-
-            window.scrollTo({
-                top: Math.max(0, targetTop),
-                behavior: "smooth",
-            });
-        });
-    }
-
-    function createPVCard(group, cardsByRecordId) {
-        const pvCard = createElement("section", "pv-card");
-        const header = createElement("div", "pv-header");
-        const title = createElement(
-            "strong",
-            "pv-title",
-            `${group.name} - ${group.clientName}`,
-        );
-        const {
-            conferidoCount,
-            naoConferidoCount,
-            totalCount,
-        } = getPVCounts(group);
-        const counter = createElement(
-            "span",
-            "pv-counter",
-            `${naoConferidoCount}/${totalCount}`,
-        );
-        const pickingsList = createElement(
-            "div",
-            "pv-pickings hidden",
-        );
-        const toggleButton = createElement("button", "pv-toggle");
-        const toggleIcon = createElement("span", "pv-toggle-icon", "▾");
-        const isOpen = activePVKey === group.key;
-
-        toggleButton.type = "button";
-        toggleButton.setAttribute("aria-label", "Expandir pedido de venda");
-        toggleButton.setAttribute("aria-expanded", "false");
-        counter.setAttribute(
-            "aria-label",
-            `${conferidoCount} conferidos, ` +
-            `${naoConferidoCount} não conferidos e ` +
-            `${totalCount} itens no pedido`,
-        );
-        toggleButton.append(toggleIcon);
-
-        header.append(title, counter);
-
-        for (const picking of group.pickings) {
-            const card = cardsByRecordId.get(String(picking.id));
-
-            if (card) {
-                pickingsList.append(card);
-            }
-        }
-
-        function togglePV() {
-            const willOpen = pickingsList.classList.contains("hidden");
-
-            if (willOpen) {
-                if (
-                    activePVKey &&
-                    activePVKey !== group.key
-                ) {
-                    return;
-                }
-
-                activePVKey = group.key;
-                pickingsList.classList.remove("hidden");
-                pvCard.classList.add("pv-focus-open");
-                toggleIcon.textContent = "▴";
-                toggleButton.setAttribute(
-                    "aria-label",
-                    "Recolher pedido de venda",
-                );
-                toggleButton.setAttribute("aria-expanded", "true");
-                scrollToExpandedPV(pvCard);
-                return;
-            }
-
-            activePVKey = null;
-            pickingsList.classList.add("hidden");
-            pvCard.classList.remove("pv-focus-open");
-            toggleIcon.textContent = "▾";
-            toggleButton.setAttribute(
-                "aria-label",
-                "Expandir pedido de venda",
-            );
-            toggleButton.setAttribute("aria-expanded", "false");
-        }
-
-        if (isOpen) {
-            pickingsList.classList.remove("hidden");
-            pvCard.classList.add("pv-focus-open");
-            toggleIcon.textContent = "▴";
-            toggleButton.setAttribute(
-                "aria-label",
-                "Recolher pedido de venda",
-            );
-            toggleButton.setAttribute("aria-expanded", "true");
-        }
-
-        toggleButton.addEventListener("click", (event) => {
-            event.stopPropagation();
-            togglePV();
-        });
-
-        pvCard.addEventListener("click", (event) => {
-            if (
-                event.target.closest(".picking-card") ||
-                event.target.closest(".pv-toggle")
-            ) {
-                return;
-            }
-
-            togglePV();
-        });
-
-        pvCard.append(header, pickingsList, toggleButton);
-
-        return pvCard;
-    }
-
-    function renderGroupedPickings(records) {
-        const container = document.getElementById("pickingsContainer");
-
-        if (!container) {
-            return;
-        }
-
-        const cardsByRecordId = new Map(
-            Array.from(
-                container.querySelectorAll(".picking-card"),
-            ).map((card) => [
-                String(card.dataset.recordId),
-                card,
-            ]),
-        );
-
-        const userGroups = buildUserGroups(records);
-
-        if (
-            activePVKey &&
-            !userGroups.some((userGroup) =>
-                Array.from(userGroup.pvGroups.values()).some(
-                    (pvGroup) => pvGroup.key === activePVKey,
-                ))
-        ) {
-            activePVKey = null;
+            userGroup.itemCount += group.visibleRecords.length;
+            userGroup.cards.push(card);
         }
 
         container.replaceChildren(
-            ...userGroups.map((userGroup) => {
-                const userCard = createElement(
-                    "section",
-                    "conference-user-group",
-                );
-                const userHeader = createElement(
-                    "header",
-                    "conference-user-header",
-                );
-                const userName = createElement(
-                    "strong",
-                    "conference-user-name",
-                    userGroup.userName,
-                );
-                const userCount = createElement(
-                    "span",
-                    "conference-user-count",
-                    `${Array.from(userGroup.pvGroups.values())
-                        .reduce(
-                            (count, pvGroup) =>
-                                count + pvGroup.pickings.length,
-                            0,
-                        )} ITENS`,
-                );
-                const pvList = createElement(
-                    "div",
-                    "conference-user-pvs",
-                );
+            ...Array.from(groupsByUser.values()).map((userGroup) => {
+                const userCard = createElement("section", "conference-user-group");
+                const userHeader = createElement("header", "conference-user-header");
+                const pvList = createElement("div", "conference-user-pvs");
 
-                userHeader.append(userName, userCount);
-                pvList.append(
-                    ...Array.from(userGroup.pvGroups.values()).map(
-                        (pvGroup) =>
-                            createPVCard(
-                                pvGroup,
-                                cardsByRecordId,
-                            ),
+                userHeader.append(
+                    createElement("strong", "conference-user-name", userGroup.userName),
+                    createElement(
+                        "span",
+                        "conference-user-count",
+                        `${userGroup.itemCount} ITENS`,
                     ),
                 );
+                pvList.append(...userGroup.cards);
                 userCard.append(userHeader, pvList);
 
                 return userCard;
             }),
         );
     }
+
+    // Agrupa por responsável e pedido de venda. Nesta etapa, VALIDAR TODOS
+    // repete a ação CONFERIR em cada picking do card.
+    const salesOrderGroups = window.AppSalesOrderGroups.create({
+        getSectionKey: getUserGroupKey,
+        renderCards: renderUserGroups,
+        getExtraSummary: ([record]) => record?.pedido_venda_id
+            ? [["Conferidos", `${record.conferidoCount || 0}/${record.totalPickingCount || 0}`]]
+            : [],
+        getBlockReason: (picking) => hasMissingMaterialTag(picking)
+            ? "com falta de material"
+            : null,
+        validateRecord: conferirSeparacao,
+        confirmationText: (count, orderName, [record]) =>
+            `Deseja conferir ${count} picking(s) do pedido ${orderName}, ` +
+            `${record.userName ? `separados por ${record.userName}` : "sem responsável"}?`,
+        successMessage: (count) => `${count} PICKING(S) CONFERIDO(S) COM SUCESSO`,
+    });
 
     async function submitMissingMaterialTicket(event) {
         event.preventDefault();
@@ -627,6 +430,6 @@
 
     inventory.configure({
         enhanceCard,
-        onAfterRender: renderGroupedPickings,
+        onAfterRender: salesOrderGroups.render,
     });
 }());

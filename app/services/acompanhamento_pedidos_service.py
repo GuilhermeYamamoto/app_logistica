@@ -38,7 +38,6 @@ class AcompanhamentoPedidosService:
 
     SALE_ORDER_LINE_FIELDS = [
         "order_id",
-        "commitment_date",
         "product_id",
         "product_uom_qty",
         "qty_invoiced",
@@ -317,6 +316,15 @@ class AcompanhamentoPedidosService:
     def list_order_items(client: OdooClient, order_id: int) -> Dict[str, Any]:
         """Retorna os itens (sale.order.line) de um pedido de venda com as informações de inventário."""
         try:
+            # A data de entrega dos itens é a do pedido de venda (data_entrega).
+            orders = client.execute(
+                "sale.order",
+                "search_read",
+                [("id", "=", order_id)],
+                fields=["data_entrega"],
+            )
+            delivery_date = orders[0].get("data_entrega") if orders else None
+
             lines = client.execute(
                 "sale.order.line",
                 "search_read",
@@ -349,8 +357,8 @@ class AcompanhamentoPedidosService:
                     "order_name": line["order_id"][1] if line.get("order_id") else "",
                     "stage": stage,
                     "stage_waiting": waiting,
-                    "commitment_date": fmt._format_date(line.get("commitment_date")),
-                    "delivery_status": fmt._delivery_status(line.get("commitment_date")),
+                    "data_entrega": fmt._format_date(delivery_date),
+                    "delivery_status": fmt._delivery_status(delivery_date),
                     "product_id": product_id,
                     "product_code": codes_by_product.get(product_id) or (product[1] if product else ""),
                     "product_name": product[1] if product else "",
