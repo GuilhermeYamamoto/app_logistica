@@ -125,6 +125,54 @@
         return parseOdooDatetime(group?.pickings?.[0]?.saleDeliveryDate);
     }
 
+    // *********************************
+    // *** ORDEM DOS PICKINGS NO PV ****
+    // *********************************
+
+    // Local no formato "P1C1A2BOX1": prateleira, caixa, altura e box.
+    const LOCATION_PATTERN =
+        /(?:^|[^A-Z0-9])P\s*(\d+)(?:[\s\-_.\/]*C\s*(\d+))?(?:[\s\-_.\/]*A\s*(\d+))?(?:[\s\-_.\/]*B(?:OX)?\s*(\d+))?/;
+
+    // Devolve [prateleira, caixa, altura, box], ou null se o local estiver
+    // vazio ou fora do padrão. Um nível ausente vai para o fim do nível acima.
+    function parseLocation(local) {
+        const match = String(local || "").toUpperCase().match(LOCATION_PATTERN);
+
+        return match
+            ? match.slice(1).map((level) =>
+                level === undefined ? Infinity : Number(level))
+            : null;
+    }
+
+    // Quanto menores os números, mais perto: P1C1A1BOX1 vem primeiro. Locais
+    // fora do padrão vêm depois, agrupados pelo nome, e os sem local por último.
+    function comparePickingsByLocation(a, b) {
+        const levelsA = parseLocation(a?.local);
+        const levelsB = parseLocation(b?.local);
+
+        if (levelsA && levelsB) {
+            const index = levelsA.findIndex(
+                (level, position) => level !== levelsB[position],
+            );
+            return index === -1
+                ? 0
+                : levelsA[index] < levelsB[index] ? -1 : 1;
+        }
+
+        if (levelsA || levelsB) {
+            return levelsA ? -1 : 1;
+        }
+
+        const nameA = String(a?.local || "").trim();
+        const nameB = String(b?.local || "").trim();
+
+        if (!nameA || !nameB) {
+            return Number(!nameA) - Number(!nameB);
+        }
+
+        return nameA.localeCompare(nameB, "pt-BR", { numeric: true });
+    }
+
     function createPVDeliveryInfo(group) {
         const deliveryDate = getPVDeliveryDate(group);
         const status = getDeliveryStatus(deliveryDate);
@@ -1561,6 +1609,11 @@
 
             // Converter para array para uso simples
             pvGroups = Array.from(groupsById.values());
+
+            // Dentro do PV, os pickings seguem a ordem das prateleiras.
+            for (const group of pvGroups) {
+                group.pickings.sort(comparePickingsByLocation);
+            }
 
             // Expor globalmente para inspeção/uso por outras partes da UI (apenas leitura)
             try {
