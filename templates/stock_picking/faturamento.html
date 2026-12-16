@@ -3,6 +3,7 @@
 {% block title %}Faturamento{% endblock %}
 
 {% block inventory_head %}
+    <link rel="stylesheet" href="{{ url_for('static', path='css/stock_picking/sales_order_groups.css') }}?v={{ static_asset_version('css/stock_picking/sales_order_groups.css') }}">
     <link
         rel="stylesheet"
         href="{{ url_for('static', path='css/stock_picking/faturamento.css') }}?v={{ static_asset_version('css/stock_picking/faturamento.css') }}">
@@ -17,6 +18,7 @@
 
 
 {% block inventory_scripts %}
+    <script src="{{ url_for('static', path='js/stock_picking/sales_order_groups.js') }}?v={{ static_asset_version('js/stock_picking/sales_order_groups.js') }}"></script>
     <script src="{{ url_for('static', path='js/stock_picking/faturamento.js') }}?v={{ static_asset_version('js/stock_picking/faturamento.js') }}"></script>
 {% endblock %}
 

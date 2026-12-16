@@ -293,15 +293,16 @@ class InventoryService:
                 if pedido_venda:
                     stage_counts_by_pv[pedido_venda[0]] += 1
 
+            # Etapas que agrupam os pickings por pedido de venda e exibem o total do PV.
             if (
-                picking_type_id in [1200, 139] and
+                picking_type_id in [120, 1200, 139, 1390, 134] and
                 pedido_venda_ids
             ):
                 total_pickings = client.execute(
                     "stock.picking",
                     "search_read",
                     [
-                        ("picking_type_id", "=", waiting_picking_type_id),
+                        ("picking_type_id", "=", 139 if picking_type_id == 1390 else waiting_picking_type_id),
                         ("pedido_venda_id", "in", list(pedido_venda_ids)),
                         ("state", "!=", "cancel"),
                     ],
