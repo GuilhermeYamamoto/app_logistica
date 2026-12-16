@@ -195,6 +195,14 @@ class InventoryService:
                     [picking["id"] for picking in pickings],
                 )
 
+            # Recebimento qualidade: tratamento superficial exibido na tarja do card.
+            surface_treatments: Dict[int, str] = {}
+            if picking_type_id == 137 and pickings:
+                surface_treatments = InventoryService.list_surface_treatments(
+                    client,
+                    [picking["id"] for picking in pickings],
+                )
+
             batch_ids = list({
                 picking["batch_id"][0]
                 for picking in pickings
@@ -545,6 +553,8 @@ class InventoryService:
                     else picking.get("picking_type_id")
                 ),
                 "x_studio_possui_beneficiamento": picking.get("x_studio_possui_beneficiamento", False),
+                # Preenchido só no recebimento qualidade (tarja do card).
+                "surfaceTreatment": surface_treatments.get(picking["id"]),
                 "scheduledDate": picking["scheduled_date"],
                 # Data de entrega do pedido de venda (preenchida só na pré-separação).
                 "saleDeliveryDate": (
@@ -663,6 +673,42 @@ class InventoryService:
             records = InventoryService.group_stock_and_sale_records(records, moves_by_picking)
 
         return {"picking_type_id": picking_type_id, "records": records}
+
+    ####################################
+    #  TRATAMENTO SUPERFICIAL DO RECEBIMENTO QUALIDADE
+    ####################################
+    #
+    #  Retorna o tratamento superficial de cada picking. O campo
+    #  x_studio_tratamento_superficial (char) fica nas linhas de movimentação
+    #  (stock.move.line, o move_line_ids do picking). Se as linhas tiverem
+    #  tratamentos diferentes, todos são exibidos, sem repetição.
+    #
+    #  É só informativo (tarja do card), por isso fica fora da consulta
+    #  principal: uma falha aqui não impede a listagem dos pickings.
+    #
+    ####################################
+    @staticmethod
+    def list_surface_treatments(client, picking_ids: List[int]) -> Dict[int, str]:
+        try:
+            move_lines = client.execute(
+                "stock.move.line",
+                "search_read",
+                [("picking_id", "in", picking_ids)],
+                fields=["picking_id", "x_studio_tratamento_superficial"],
+                order="id asc",
+            )
+        except (OSError, xmlrpc.client.Error) as error:
+            print("Erro ao consultar o tratamento superficial:", error)
+            return {}
+
+        treatments: Dict[int, List[str]] = defaultdict(list)
+        for move_line in move_lines:
+            treatment = str(move_line.get("x_studio_tratamento_superficial") or "").strip()
+            picking_treatments = treatments[move_line["picking_id"][0]]
+            if treatment and treatment not in picking_treatments:
+                picking_treatments.append(treatment)
+
+        return {picking_id: ", ".join(names) for picking_id, names in treatments.items() if names}
 
     ####################################
     #  CONTAR FOTOS DO RECEBIMENTO QUALIDADE
