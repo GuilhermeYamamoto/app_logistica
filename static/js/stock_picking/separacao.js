@@ -978,11 +978,38 @@
         atualizarPesoTotal();
    }
 
+    // Pickings com pendência ficam fora do VALIDAR TODOS.
+    function getValidationBlockReason(picking) {
+        if (hasTag(picking, 34)) {
+            return "com correção de peso solicitada";
+        }
+
+        if (isStockPending(picking)) {
+            return "com estoque pendente";
+        }
+
+        return window.AppSalesOrderGroups.getValidationBlockReason(picking);
+    }
+
+    // Agrupa os conferidos por pedido de venda, com VALIDAR TODOS.
+    const salesOrderGroups = window.AppSalesOrderGroups.create({
+        includesRecord: isConferido,
+        getBlockReason: getValidationBlockReason,
+        afterValidation: refreshStageRecords,
+    });
+
     // Registra as regras específicas da etapa no controlador compartilhado.
     // O base.js continua responsável pelo estado, filtros e renderização;
     // este arquivo apenas informa como a separação deve se comportar.
     inventory.configure({
         enhanceCard,
+        // Só o dashboard de conferidos é agrupado. Um picking conferido não
+        // aparece nos outros dashboards, então basta olhar os registros.
+        onAfterRender: (visibleRecords) => {
+            if (visibleRecords.length && visibleRecords.every(isConferido)) {
+                salesOrderGroups.render(visibleRecords);
+            }
+        },
         // Textos exibidos conforme o filtro selecionado no dashboard.
         getSectionTitle: (filter) => {
             if (filter === "andamento") {

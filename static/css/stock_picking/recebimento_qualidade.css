@@ -614,6 +614,46 @@
     height: 18px;
 }
 
+/* Tarja de tratamento superficial: mesma faixa, em azul para diferenciar. */
+.estoque-banner-clip .estoque-glass-banner--tratamento {
+    background-image:
+        linear-gradient(100deg, rgba(255, 255, 255, 0) 35%, rgba(255, 255, 255, .32) 50%, rgba(255, 255, 255, 0) 65%),
+        var(--grad-blue);
+    box-shadow:
+        0 8px 18px rgba(37, 99, 235, .32),
+        inset 0 1px 0 rgba(255, 255, 255, .45);
+}
+
+/* Texto longo: até duas linhas menores, sem ícone, na parte visível da faixa. */
+.estoque-banner-clip .estoque-glass-banner--longa {
+    height: 42px;
+    padding: 0 109px 0 61px;
+    font-size: 12px;
+    letter-spacing: .04em;
+    line-height: 1.15;
+    text-align: center;
+    white-space: normal;
+}
+
+.estoque-glass-banner--longa .ui-icon {
+    display: none;
+}
+
+.estoque-glass-banner--longa span {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+}
+
+/* Estoque e tratamento no mesmo card: a de estoque, de texto curto, vai para
+   mais perto do canto; assim as duas não cobrem o campo Produto. */
+.estoque-banner-clip .estoque-glass-banner:has(+ .estoque-glass-banner--tratamento) {
+    top: 61px;
+    right: -152px;
+    padding-right: 62px;
+}
+
 @keyframes estoque-sheen {
     from {
         background-position: 150% 0, 0 0;

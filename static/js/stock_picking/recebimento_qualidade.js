@@ -156,6 +156,35 @@
         return { label: "AGUARDANDO FOTOS", className: "status-waiting" };
     }
 
+    // Acima deste tamanho, o texto da tarja é quebrado em duas linhas menores.
+    const LONG_BANNER_TEXT = 14;
+
+    // Tarja diagonal no canto do card (ex.: estoque, tratamento superficial).
+    function addBanner(card, { className = "", icon, text, ariaLabel }) {
+        // Permite posicionar a tarja em relação ao picking.
+        card.style.position = "relative";
+
+        // Cria uma área de recorte independente da chat-tab.
+        let bannerClip = card.querySelector(".estoque-banner-clip");
+
+        if (!bannerClip) {
+            bannerClip = document.createElement("div");
+            bannerClip.className = "estoque-banner-clip";
+            card.appendChild(bannerClip);
+        }
+
+        const label = document.createElement("span");
+        label.textContent = text;
+
+        const banner = document.createElement("div");
+        banner.className = `estoque-glass-banner ${className}`.trim();
+        banner.innerHTML = AppIcons.svg(icon);
+        banner.append(label);
+        banner.setAttribute("aria-label", ariaLabel);
+
+        bannerClip.append(banner);
+    }
+
     function enhanceCard(card, picking, context) {
 
         // Aba "Consultar Beneficiamento" à esquerda do follow-up.
@@ -178,30 +207,31 @@
         const hasEstoqueTag = (picking.tagIds || [])
             .some((tagId) => Number(tagId) === 35);
 
+        // Evita duplicar as tarjas caso o card seja reutilizado.
+        card.querySelector(".estoque-banner-clip")?.remove();
+
         if (hasEstoqueTag) {
-
             card.classList.add("has-estoque-tag");
-            // Evita duplicar a tarja caso o card seja reutilizado.
-            card.querySelector(".estoque-glass-banner")?.remove();
+            addBanner(card, {
+                icon: "package",
+                text: "ESTOQUE",
+                ariaLabel: "Picking de estoque",
+            });
+        }
 
-            const estoqueBanner = document.createElement("div");
-            estoqueBanner.className = "estoque-glass-banner";
-            estoqueBanner.innerHTML = `${AppIcons.svg("package")}<span>ESTOQUE</span>`;
-            estoqueBanner.setAttribute("aria-label", "Picking de estoque");
+        // TARJA TRATAMENTO SUPERFICIAL — vem das linhas de movimentação do picking.
+        // Com a de estoque no mesmo card, as duas ficam paralelas (CSS).
+        const surfaceTreatment = String(picking.surfaceTreatment || "").trim();
 
-            // Permite posicionar a tarja em relação ao picking.
-            card.style.position = "relative";
-
-            // Cria uma área de recorte independente da chat-tab.
-            let bannerClip = card.querySelector(".estoque-banner-clip");
-
-            if (!bannerClip) {
-                bannerClip = document.createElement("div");
-                bannerClip.className = "estoque-banner-clip";
-                card.appendChild(bannerClip);
-            }
-
-            bannerClip.replaceChildren(estoqueBanner);
+        if (surfaceTreatment) {
+            addBanner(card, {
+                className: surfaceTreatment.length > LONG_BANNER_TEXT
+                    ? "estoque-glass-banner--tratamento estoque-glass-banner--longa"
+                    : "estoque-glass-banner--tratamento",
+                icon: "layers",
+                text: surfaceTreatment,
+                ariaLabel: `Tratamento superficial: ${surfaceTreatment}`,
+            });
         }
 
         context.replacePrimaryActions([

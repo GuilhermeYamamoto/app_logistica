@@ -196,8 +196,8 @@
                     item.stage
                         ? badgeCell(item.stage, item.stage_waiting ? "stage-pill waiting" : "stage-pill")
                         : textCell(""),
-                    item.commitment_date
-                        ? badgeCell(item.commitment_date, `delivery-badge ${item.delivery_status}`)
+                    item.data_entrega
+                        ? badgeCell(item.data_entrega, `delivery-badge ${item.delivery_status}`)
                         : textCell(""),
                     textCell(item.product_code, "item-product"),
                     textCell(formatQuantity(item.quantity), "numeric"),

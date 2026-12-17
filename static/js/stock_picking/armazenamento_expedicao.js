@@ -16,6 +16,10 @@
         return;
     }
 
+    function hasValidLocation(picking) {
+        return Boolean(picking.local) && picking.local !== "CD/STO" && picking.local !== "CD/EXP";
+    }
+
     function enhanceCard(card, picking, context) {
         context.replacePrimaryActions([]); // Remove the default primary actions
         const clientInfo = context.main.querySelector(".client-info");
@@ -34,8 +38,6 @@
             }
         }
 
-        const hasValidLocation = picking.local && picking.local !== "CD/STO" && picking.local !== "CD/EXP";
-
         context.addSecondaryAction(
             context.createAction({
                 className: "secondary-action barcode-scanner-action",
@@ -52,7 +54,7 @@
                 label: "SOLICITAR CONFERÊNCIA",
                 arialLabel: "SOLICITAR CONFERÊNCIA",
                 icon: AppIcons.svg("check"),
-                disabled: !hasValidLocation,
+                disabled: !hasValidLocation(picking),
                 onClick: () => enviarParaConferenciaExpedicao(picking.id)
             }),
         );
@@ -512,6 +514,24 @@
         }
     }
 
+    async function solicitarConferenciaExpedicao(pickingId) {
+        const response = await fetch(`/api/inventario/pickings/${pickingId}/enviar-conferencia-expedicao`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+                picking_id: pickingId,
+            }),
+        });
+
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+            throw new Error(data.detail || "Não foi possível enviar para conferência.");
+        }
+    }
+
     async function enviarParaConferenciaExpedicao(pickingId) {
         if (!pickingId || inventory.isActionInProgress()) {
             return;
@@ -519,21 +539,7 @@
         
         try {
             await inventory.runAction(async () => {
-                const response = await fetch(`/api/inventario/pickings/${pickingId}/enviar-conferencia-expedicao`, {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json",
-                    },
-                    body: JSON.stringify({
-                        picking_id: pickingId,
-                    }),
-                });
-
-                const data = await response.json().catch(() => ({}));
-
-                if (!response.ok) {
-                    throw new Error(data.detail || "Não foi possível enviar para conferência.");
-                }
+                await solicitarConferenciaExpedicao(pickingId);
 
                 inventory.showToast("Picking enviado para conferência com sucesso.");
                 
@@ -545,8 +551,24 @@
         }
     }
 
+    // Agrupa por pedido de venda. Nesta etapa, VALIDAR TODOS repete a ação
+    // SOLICITAR CONFERÊNCIA em cada picking que já tem local definido.
+    const salesOrderGroups = window.AppSalesOrderGroups.create({
+        getBlockReason: (picking) => hasValidLocation(picking)
+            ? window.AppSalesOrderGroups.getValidationBlockReason(picking)
+            : "sem local definido",
+        validateRecord: (picking) => solicitarConferenciaExpedicao(picking.id),
+        getLocations: (picking) => hasValidLocation(picking) ? [picking.local] : [],
+        confirmationText: (count, orderName) =>
+            `Deseja solicitar a conferência de ${count} picking(s) do pedido ${orderName}?`,
+        successMessage: (count) => `${count} PICKING(S) ENVIADO(S) PARA CONFERÊNCIA`,
+        warnPartialQuantity: false,
+    });
+
     inventory.configure({
         enhanceCard,
+        onAfterRender: salesOrderGroups.render,
+        getSearchGroupKey: (picking) => picking.pedido_venda_id,
         onInitialized: setBarcodeScanner,
     });
 }());
